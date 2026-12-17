@@ -1,0 +1,87 @@
+import Link from "next/link";
+import { Leaf, Mail, MapPin, Phone } from "lucide-react";
+import { FaFacebookF, FaInstagram, FaXTwitter } from "react-icons/fa6";
+
+const quickLinks = [
+  { href: "/", label: "Home" },
+  { href: "/batches", label: "Harvest Batches" },
+  { href: "/about", label: "How It Works" },
+  { href: "/ai", label: "AI Assistant" },
+];
+
+const categories = ["Fruits", "Vegetables", "Rice & Grain", "Honey & Dairy", "Fish", "Spice"];
+
+const copyrightYear = 2026;
+
+export default function Footer() {
+  return (
+    <footer className="border-t border-border bg-muted/40">
+      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-2 lg:grid-cols-4 lg:px-8">
+        <div>
+          <Link href="/" className="flex items-center gap-2 text-lg font-bold text-primary">
+            <span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground">
+              <Leaf className="size-5" />
+            </span>
+            KrishiHaat
+          </Link>
+          <p className="mt-3 max-w-xs text-sm leading-6 text-muted-foreground">
+            Pre-order this season&apos;s harvest straight from verified farmer groups and get fresh
+            produce delivered after harvest.
+          </p>
+          <div className="mt-4 flex items-center gap-2">
+            <a aria-label="X" href="https://x.com" className="rounded-full border p-2 hover:bg-background">
+              <FaXTwitter className="size-4" />
+            </a>
+            <a aria-label="Facebook" href="https://facebook.com" className="rounded-full border p-2 hover:bg-background">
+              <FaFacebookF className="size-4" />
+            </a>
+            <a aria-label="Instagram" href="https://instagram.com" className="rounded-full border p-2 hover:bg-background">
+              <FaInstagram className="size-4" />
+            </a>
+          </div>
+        </div>
+
+        <div>
+          <h3 className="text-sm font-semibold">Quick Links</h3>
+          <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
+            {quickLinks.map((link) => (
+              <li key={link.href}>
+                <Link href={link.href} className="hover:text-primary">
+                  {link.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <h3 className="text-sm font-semibold">Crop Categories</h3>
+          <ul className="mt-3 space-y-2 text-sm text-muted-foreground">
+            {categories.map((category) => (
+              <li key={category}>{category}</li>
+            ))}
+          </ul>
+        </div>
+
+        <div>
+          <h3 className="text-sm font-semibold">Contact</h3>
+          <ul className="mt-3 space-y-3 text-sm text-muted-foreground">
+            <li className="flex items-center gap-2">
+              <Mail className="size-4 text-primary" /> hello@krishihaat.com
+            </li>
+            <li className="flex items-center gap-2">
+              <Phone className="size-4 text-primary" /> +880 1700 000000
+            </li>
+            <li className="flex items-start gap-2">
+              <MapPin className="mt-0.5 size-4 text-primary" /> Dhaka, Bangladesh
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div className="border-t border-border py-5 text-center text-xs text-muted-foreground">
+        © {copyrightYear} KrishiHaat. All rights reserved.
+      </div>
+    </footer>
+  );
+}

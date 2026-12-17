@@ -1,0 +1,120 @@
+/* eslint-disable @next/next/no-img-element */
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Popover } from "@heroui/react";
+import { ChevronDown, LayoutDashboard, LogOut, UserRound } from "lucide-react";
+import { authClient } from "@/lib/auth-client";
+import { Button } from "@/components/ui/button";
+
+type AuthUser = {
+  name?: string | null;
+  email?: string | null;
+  image?: string | null;
+  role?: "user" | "operator" | "admin";
+};
+
+function roleLabel(role?: AuthUser["role"]) {
+  if (role === "operator") return "Operator";
+  if (role === "admin") return "Admin";
+  return "User";
+}
+
+function dashboardPath(role?: AuthUser["role"]) {
+  if (role === "operator") return "/dashboard/operator";
+  if (role === "admin") return "/dashboard/admin";
+  return "/dashboard/user";
+}
+
+export default function AuthBtn() {
+  const router = useRouter();
+  const { data: session, isPending } = authClient.useSession();
+  const user = session?.user as AuthUser | undefined;
+
+  async function logout() {
+    await authClient.signOut();
+    router.push("/");
+    router.refresh();
+  }
+
+  if (isPending) {
+    return <div className="h-9 w-28 animate-pulse rounded-full bg-muted" />;
+  }
+
+  if (!user) {
+    return (
+      <div className="flex items-center gap-2">
+        <Button variant="outline" size="sm" onClick={() => router.push("/login")}>
+          Login
+        </Button>
+        <Button size="sm" onClick={() => router.push("/register")}>
+          Register
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <Popover>
+      <Popover.Trigger>
+        <button
+          type="button"
+          aria-label="Open profile menu"
+          className="flex items-center gap-2 rounded-full border border-border bg-card p-1 pr-2 transition hover:bg-muted"
+        >
+          <span className="grid size-8 place-items-center overflow-hidden rounded-full bg-primary text-primary-foreground">
+            {user.image ? (
+              <img src={user.image} alt={user.name ?? "Profile"} className="size-full object-cover" />
+            ) : (
+              <UserRound className="size-4" />
+            )}
+          </span>
+          <ChevronDown className="size-4 text-muted-foreground" />
+        </button>
+      </Popover.Trigger>
+
+      <Popover.Content placement="bottom end" className="z-50 w-64 rounded-2xl border bg-card p-3 shadow-xl">
+        <div className="flex items-center gap-3">
+          <span className="grid size-10 place-items-center overflow-hidden rounded-full bg-primary text-primary-foreground">
+            {user.image ? (
+              <img src={user.image} alt={user.name ?? "Profile"} className="size-full object-cover" />
+            ) : (
+              <UserRound className="size-5" />
+            )}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">{user.name ?? "KrishiHaat user"}</p>
+            <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+          </div>
+        </div>
+
+        <div className="mt-3 flex items-center justify-between">
+          <span className="text-xs text-muted-foreground">Account type</span>
+          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+            {roleLabel(user.role)}
+          </span>
+        </div>
+
+        <div className="my-3 h-px bg-border" />
+
+        <Link
+          href={dashboardPath(user.role)}
+          className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-muted"
+        >
+          <LayoutDashboard className="size-4" />
+          Dashboard
+        </Link>
+
+        <button
+          type="button"
+          onClick={logout}
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-destructive hover:bg-destructive/10"
+        >
+          <LogOut className="size-4" />
+          Logout
+        </button>
+      </Popover.Content>
+    </Popover>
+  );
+}
