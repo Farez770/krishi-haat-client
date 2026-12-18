@@ -13,6 +13,7 @@ import {
   Truck,
   Wallet,
 } from "lucide-react";
+import Image from "next/image";
 
 export default function Hero() {
   return (
@@ -89,9 +90,11 @@ export default function Hero() {
           />
 
           <div className="relative overflow-hidden rounded-[2.5rem] border border-green-200 bg-white shadow-2xl">
-            <img
-              src="https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&w=1000&q=80"
+            <Image
+              src="/hero-image.png"
               alt="Fresh harvest field"
+              width={600}
+              height={400}
               className="h-72 w-full object-cover sm:h-96 lg:h-[26rem]"
             />
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-5 text-white">
