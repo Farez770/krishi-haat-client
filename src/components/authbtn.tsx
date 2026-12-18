@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { Popover } from "@heroui/react";
 import { ChevronDown, LayoutDashboard, LogOut, UserRound } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
+import { clearJwtTokenCookie } from "@/lib/jwt-cookie";
+import { useJwtUser } from "@/lib/use-jwt-user";
 
 type AuthUser = {
   name?: string | null;
@@ -28,17 +30,15 @@ function dashboardPath(role?: AuthUser["role"]) {
 
 export default function AuthBtn() {
   const router = useRouter();
-  const { data: session, isPending } = authClient.useSession();
-  const user = session?.user as AuthUser | undefined;
+  // Read the user from the JWT cookie (no session call needed).
+  const { user: jwtUser } = useJwtUser();
+  const user = jwtUser as AuthUser | null;
 
   async function logout() {
     await authClient.signOut();
+    clearJwtTokenCookie();
     router.push("/");
     router.refresh();
-  }
-
-  if (isPending) {
-    return <div className="h-10 w-28 animate-pulse rounded-xl bg-gray-200" />;
   }
 
   if (!user) {

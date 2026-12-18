@@ -1,4 +1,5 @@
-import { betterAuth } from "better-auth";
+import { betterAuth, APIError } from "better-auth";
+import { jwt } from "better-auth/plugins";
 import { MongoClient } from "mongodb";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 
@@ -7,8 +8,12 @@ const mongoUrl =
   process.env.Mongodb_URI ||
   "mongodb://localhost:27017/krishi-haat";
 
+const authBaseURL =
+  process.env.BETTER_AUTH_URL || "http://localhost:3000";
+
 const client = new MongoClient(mongoUrl);
-const db = client.db("krishi-haat-DB");
+// Other server files (JWT helpers) use the same database connection.
+export const db = client.db("krishi-haat-DB");
 
 export const auth = betterAuth({
   database: mongodbAdapter(db, {
@@ -17,7 +22,7 @@ export const auth = betterAuth({
 
   secret: process.env.BETTER_AUTH_SECRET || "krishi-haat-dev-secret",
 
-  baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
+  baseURL: authBaseURL,
 
   trustedOrigins: [
     process.env.CLIENT_URL || "http://localhost:3000",
@@ -26,6 +31,8 @@ export const auth = betterAuth({
 
   emailAndPassword: {
     enabled: true,
+    minPasswordLength: 6,
+    maxPasswordLength: 128,
   },
 
   // Google login will be added later.
@@ -36,38 +43,65 @@ export const auth = betterAuth({
     },
   },
 
-  additionalFields: {
-    role: {
-      type: "string",
-      required: false,
-      defaultValue: "user",
-      input: true,
-    },
-    phone: {
-      type: "string",
-      required: false,
-      input: true,
-    },
-    district: {
-      type: "string",
-      required: false,
-      input: true,
-    },
-    address: {
-      type: "string",
-      required: false,
-      input: true,
-    },
-    farmName: {
-      type: "string",
-      required: false,
-      input: true,
-    },
-    isVerified: {
-      type: "boolean",
-      required: false,
-      defaultValue: false,
-      input: false,
+  // JWT plugin:
+  // - GET /api/auth/token gives the logged-in user a signed JWT.
+  // - GET /api/auth/jwks gives the public keys used to verify that JWT.
+  plugins: [
+    jwt({
+      jwt: {
+        issuer: authBaseURL,
+        audience: authBaseURL,
+        expirationTime: "7d",
+        // These values are stored inside the JWT token.
+        definePayload: ({ user }) => ({
+          name: user.name,
+          email: user.email,
+          image: user.image ?? null,
+          role: user.role ?? "user",
+          isVerified: Boolean(user.isVerified),
+          phone: user.phone ?? null,
+          district: user.district ?? null,
+          address: user.address ?? null,
+          farmName: user.farmName ?? null,
+        }),
+      },
+    }),
+  ],
+
+  user: {
+    additionalFields: {
+      role: {
+        type: "string",
+        required: false,
+        defaultValue: "user",
+        input: true,
+      },
+      phone: {
+        type: "string",
+        required: false,
+        input: true,
+      },
+      district: {
+        type: "string",
+        required: false,
+        input: true,
+      },
+      address: {
+        type: "string",
+        required: false,
+        input: true,
+      },
+      farmName: {
+        type: "string",
+        required: false,
+        input: true,
+      },
+      isVerified: {
+        type: "boolean",
+        required: false,
+        defaultValue: false,
+        input: false,
+      },
     },
   },
 
@@ -84,6 +118,16 @@ export const auth = betterAuth({
           // Anything else is saved as "user".
           const safeRole = userData.role === "operator" ? "operator" : "user";
 
+          // Operators must provide a farm / group name.
+          if (
+            safeRole === "operator" &&
+            !String(userData.farmName || "").trim()
+          ) {
+            throw new APIError("BAD_REQUEST", {
+              message: "Farm / Group name is required for operator accounts.",
+            });
+          }
+
           return {
             data: {
               ...userData,
@@ -91,6 +135,22 @@ export const auth = betterAuth({
               isVerified: false,
             },
           };
+        },
+      },
+      update: {
+        before: async (user) => {
+          // Never let a client change their own role or verification status.
+          // BetterAuth merges returned data with the original update, so we
+          // must reject the request instead of deleting keys.
+          const data = user as Record<string, unknown>;
+
+          if (data.role !== undefined || data.isVerified !== undefined) {
+            throw new APIError("BAD_REQUEST", {
+              message: "You cannot change your role or verification status.",
+            });
+          }
+
+          return { data: user };
         },
       },
     },

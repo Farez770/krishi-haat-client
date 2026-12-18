@@ -6,6 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import { fetchJwtToken } from "@/lib/jwt-cookie";
 import {
   FiChevronDown,
   FiEye,
@@ -207,6 +208,17 @@ export default function RegisterPage() {
             ? "An account with this email already exists. Try logging in instead."
             : error.message || "Could not create your account.",
         );
+        return;
+      }
+
+      // Ask BetterAuth for a JWT token and save it in the krishi_jwt cookie.
+      const token = await fetchJwtToken();
+
+      if (!token) {
+        toast.danger(
+          "Account created, but the JWT token could not be created. Please log in.",
+        );
+        router.push("/login");
         return;
       }
 

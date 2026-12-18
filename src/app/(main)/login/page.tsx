@@ -6,6 +6,10 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
+import {
+  decodeJwtPayload,
+  fetchJwtToken,
+} from "@/lib/jwt-cookie";
 import { FiCheck, FiEye, FiEyeOff, FiLock, FiMail } from "react-icons/fi";
 import { FaLeaf } from "react-icons/fa6";
 import { FcGoogle } from "react-icons/fc";
@@ -17,6 +21,13 @@ function dashboardPath(role?: Role) {
   if (role === "operator") return "/dashboard/operator";
   if (role === "admin") return "/dashboard/admin";
   return "/dashboard/user";
+}
+
+function getSafeRedirect(value: string | null) {
+  if (!value) return null;
+  // Only allow internal paths. "//example.com" is not an internal path.
+  if (!value.startsWith("/") || value.startsWith("//")) return null;
+  return value;
 }
 
 const benefits = [
@@ -74,18 +85,26 @@ export default function LoginPage() {
         return;
       }
 
-      const session = await authClient.getSession();
-      const user = session.data?.user as { role?: Role } | undefined;
+      // Ask BetterAuth for a JWT token and save it in the krishi_jwt cookie.
+      const token = await fetchJwtToken();
+
+      if (!token) {
+        setLoading(false);
+        toast.danger(
+          "Login succeeded, but the JWT token could not be created. Please try again.",
+        );
+        return;
+      }
+
+      const claims = decodeJwtPayload(token);
 
       setLoading(false);
       toast.success("Login successful.");
 
       const searchParams = new URLSearchParams(window.location.search);
-      const redirectUrl = searchParams.get("redirect");
-      const safeRedirect =
-        redirectUrl && redirectUrl.startsWith("/") ? redirectUrl : null;
+      const safeRedirect = getSafeRedirect(searchParams.get("redirect"));
 
-      router.push(safeRedirect || dashboardPath(user?.role));
+      router.push(safeRedirect || dashboardPath(claims?.role));
       router.refresh();
     } catch {
       setLoading(false);
@@ -97,8 +116,16 @@ export default function LoginPage() {
     setGoogleLoading(true);
 
     try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const safeRedirect = getSafeRedirect(searchParams.get("redirect"));
+
+      const target = safeRedirect || "/dashboard";
+
       const { error } = await authClient.signIn.social({
         provider: "google",
+        // After Google login, go to /auth/jwt. That page saves the JWT token in
+        // a cookie and then opens the requested page or the role dashboard.
+        callbackURL: `/auth/jwt?redirect=${encodeURIComponent(target)}`,
       });
 
       if (error) {
