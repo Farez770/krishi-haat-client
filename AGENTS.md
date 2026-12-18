@@ -46,3 +46,12 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - No `h-screen`, `min-h-screen`, `100vh`, or fixed positioning in the register section.
 - Validation run: `npx eslint "src/app/(main)/register/page.tsx"`, `npx tsc --noEmit`, and `npm run build` all pass.
 - Next: backend work is intentionally not started.
+
+### Auth error toasts
+
+- Uses the installed HeroUI v3 toast: `<Toast.Provider placement="top end" />` is mounted once in `src/app/layout.tsx`; pages call `toast.danger(...)` for errors and `toast.success(...)` for success from `@heroui/react`.
+- Login page: toasts for field-validation failure, wrong credentials/API errors, network exceptions, Google sign-in errors, and login success.
+- Register page: toasts for field-validation failure, account creation errors (friendly message for existing email), network exceptions, and success.
+- Old inline status banners were removed from both pages; field-level validation messages remain under each input.
+- No custom toast component/file is used; HeroUI styles come from the existing `@import "@heroui/styles"` in `globals.css`.
+- Validation run: ESLint, `npx tsc --noEmit`, and `npm run build` all pass.

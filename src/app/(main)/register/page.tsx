@@ -7,7 +7,6 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import {
-  FiCheckCircle,
   FiChevronDown,
   FiEye,
   FiEyeOff,
@@ -21,15 +20,11 @@ import {
   FiUser,
   FiUserPlus,
   FiUsers,
-  FiXCircle,
 } from "react-icons/fi";
 import { FaLeaf, FaSeedling } from "react-icons/fa6";
+import { toast } from "@heroui/react";
 
 type Role = "user" | "operator";
-type Status = {
-  type: "success" | "error";
-  text: string;
-} | null;
 
 const districts = [
   "Bagerhat",
@@ -123,7 +118,6 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [status, setStatus] = useState<Status>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleEmailSignUp(event: FormEvent<HTMLFormElement>) {
@@ -177,12 +171,13 @@ export default function RegisterPage() {
     setErrors(nextErrors);
 
     if (Object.keys(nextErrors).length > 0) {
-      setStatus(null);
+      toast.danger(
+        Object.values(nextErrors)[0] ?? "Please check the form and try again.",
+      );
       return;
     }
 
     setLoading(true);
-    setStatus(null);
 
     const signUpData = {
       name,
@@ -195,33 +190,36 @@ export default function RegisterPage() {
       role,
     };
 
-    const { error } = await authClient.signUp.email(
-      signUpData as {
-        name: string;
-        email: string;
-        password: string;
-      },
-    );
+    try {
+      const { error } = await authClient.signUp.email(
+        signUpData as {
+          name: string;
+          email: string;
+          password: string;
+        },
+      );
 
-    setLoading(false);
+      setLoading(false);
 
-    if (error) {
-      setStatus({
-        type: "error",
-        text: error.message || "Could not create your account.",
-      });
-      return;
+      if (error) {
+        toast.danger(
+          error.code === "USER_ALREADY_EXISTS"
+            ? "An account with this email already exists. Try logging in instead."
+            : error.message || "Could not create your account.",
+        );
+        return;
+      }
+
+      toast.success("Account created successfully.");
+
+      router.push(
+        role === "operator" ? "/dashboard/operator" : "/dashboard/user",
+      );
+      router.refresh();
+    } catch {
+      setLoading(false);
+      toast.danger("Something went wrong. Please try again.");
     }
-
-    setStatus({
-      type: "success",
-      text: "Account created successfully.",
-    });
-
-    router.push(
-      role === "operator" ? "/dashboard/operator" : "/dashboard/user",
-    );
-    router.refresh();
   }
 
   const inputClass =
@@ -317,25 +315,6 @@ export default function RegisterPage() {
                     farm-to-home marketplace.
                   </p>
                 </div>
-
-                {status ? (
-                  <div
-                    role="status"
-                    aria-live="polite"
-                    className={`mt-4 flex items-start gap-2 rounded-lg border px-3 py-2.5 text-xs font-medium ${
-                      status.type === "success"
-                        ? "border-green-200 bg-green-50 text-green-800"
-                        : "border-red-200 bg-red-50 text-red-700"
-                    }`}
-                  >
-                    {status.type === "success" ? (
-                      <FiCheckCircle className="mt-0.5 size-3.5 shrink-0" />
-                    ) : (
-                      <FiXCircle className="mt-0.5 size-3.5 shrink-0" />
-                    )}
-                    <span>{status.text}</span>
-                  </div>
-                ) : null}
 
                 <form onSubmit={handleEmailSignUp} className="mt-3 space-y-2">
                   <div>

@@ -6,23 +6,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
-import {
-  FiCheck,
-  FiCheckCircle,
-  FiEye,
-  FiEyeOff,
-  FiLock,
-  FiMail,
-  FiXCircle,
-} from "react-icons/fi";
+import { FiCheck, FiEye, FiEyeOff, FiLock, FiMail } from "react-icons/fi";
 import { FaLeaf } from "react-icons/fa6";
 import { FcGoogle } from "react-icons/fc";
+import { toast } from "@heroui/react";
 
 type Role = "user" | "operator" | "admin";
-type Status = {
-  type: "success" | "error";
-  text: string;
-} | null;
 
 function dashboardPath(role?: Role) {
   if (role === "operator") return "/dashboard/operator";
@@ -40,8 +29,8 @@ export default function LoginPage() {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [status, setStatus] = useState<Status>(null);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   async function handleEmailLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,44 +54,62 @@ export default function LoginPage() {
     setErrors(nextErrors);
 
     if (Object.keys(nextErrors).length > 0) {
-      setStatus(null);
+      toast.danger(
+        Object.values(nextErrors)[0] ?? "Please check the form and try again.",
+      );
       return;
     }
 
     setLoading(true);
-    setStatus(null);
 
-    const { error } = await authClient.signIn.email({
-      email,
-      password,
-    });
-
-    if (error) {
-      setLoading(false);
-      setStatus({
-        type: "error",
-        text: error.message || "Invalid email or password.",
+    try {
+      const { error } = await authClient.signIn.email({
+        email,
+        password,
       });
-      return;
+
+      if (error) {
+        setLoading(false);
+        toast.danger(error.message || "Invalid email or password.");
+        return;
+      }
+
+      const session = await authClient.getSession();
+      const user = session.data?.user as { role?: Role } | undefined;
+
+      setLoading(false);
+      toast.success("Login successful.");
+
+      const searchParams = new URLSearchParams(window.location.search);
+      const redirectUrl = searchParams.get("redirect");
+      const safeRedirect =
+        redirectUrl && redirectUrl.startsWith("/") ? redirectUrl : null;
+
+      router.push(safeRedirect || dashboardPath(user?.role));
+      router.refresh();
+    } catch {
+      setLoading(false);
+      toast.danger("Something went wrong. Please try again.");
     }
-
-    const session = await authClient.getSession();
-    const user = session.data?.user as { role?: Role } | undefined;
-
-    setLoading(false);
-    setStatus({
-      type: "success",
-      text: "Login successful.",
-    });
-
-    const searchParams = new URLSearchParams(window.location.search);
-    const redirectUrl = searchParams.get("redirect");
-    const safeRedirect =
-      redirectUrl && redirectUrl.startsWith("/") ? redirectUrl : null;
-
-    router.push(safeRedirect || dashboardPath(user?.role));
-    router.refresh();
   }
+
+  const googleSignIn = async () => {
+    setGoogleLoading(true);
+
+    try {
+      const { error } = await authClient.signIn.social({
+        provider: "google",
+      });
+
+      if (error) {
+        setGoogleLoading(false);
+        toast.danger(error.message || "Could not continue with Google.");
+      }
+    } catch {
+      setGoogleLoading(false);
+      toast.danger("Could not continue with Google. Please try again.");
+    }
+  };
 
   const inputClass =
     "h-11 w-full rounded-lg border border-gray-200 bg-white pl-10 pr-10 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-green-700 focus:ring-2 focus:ring-green-700/15";
@@ -195,25 +202,6 @@ export default function LoginPage() {
                   </p>
                 </div>
 
-                {status ? (
-                  <div
-                    role="status"
-                    aria-live="polite"
-                    className={`mt-4 flex items-start gap-2 rounded-lg border px-3 py-2.5 text-xs font-medium ${
-                      status.type === "success"
-                        ? "border-green-200 bg-green-50 text-green-800"
-                        : "border-red-200 bg-red-50 text-red-700"
-                    }`}
-                  >
-                    {status.type === "success" ? (
-                      <FiCheckCircle className="mt-0.5 size-3.5 shrink-0" />
-                    ) : (
-                      <FiXCircle className="mt-0.5 size-3.5 shrink-0" />
-                    )}
-                    <span>{status.text}</span>
-                  </div>
-                ) : null}
-
                 <form onSubmit={handleEmailLogin} className="mt-5 space-y-4">
                   <div>
                     <label
@@ -301,10 +289,12 @@ export default function LoginPage() {
 
                 <button
                   type="button"
-                  className="flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-gray-200 bg-white px-6 text-sm font-semibold text-gray-800 transition hover:bg-gray-50"
+                  onClick={googleSignIn}
+                  disabled={googleLoading}
+                  className="flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-gray-200 bg-white px-6 text-sm font-semibold text-gray-800 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <FcGoogle className="size-[1.15rem]" />
-                  Continue with Google
+                  {googleLoading ? "Connecting..." : "Continue with Google"}
                 </button>
 
                 <p className="mt-5 text-center text-sm text-gray-600">

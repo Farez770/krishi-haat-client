@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Noto_Sans_Bengali } from "next/font/google";
+import { Toast } from "@heroui/react";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -20,7 +21,8 @@ const notoSansBengali = Noto_Sans_Bengali({
 
 export const metadata: Metadata = {
   title: "KrishiHaat | Farm-to-Home Harvest Pre-Order",
-  description: "Pre-order fresh harvests straight from verified farmer groups in Bangladesh.",
+  description:
+    "Pre-order fresh harvests straight from verified farmer groups in Bangladesh.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -29,7 +31,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} ${notoSansBengali.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <Toast.Provider placement="top end" />
+        {children}
+      </body>
     </html>
   );
 }
