@@ -88,3 +88,130 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - **Admin bootstrap:** register a normal account, then in MongoDB Atlas `krishi-haat-DB` → `user` collection set `role: "admin"` (and optionally `isVerified: true`). Existing accounts created before fields were added have no `role`; code treats missing role as `user`.
 - **Smoke tests (JWT):** `/api/auth/jwks` returns EdDSA public keys; `/api/auth/token` returns a signed JWT carrying the user claims; dashboard without `krishi_jwt` (even with the BetterAuth session cookie) returns `307` to `/login?redirect=...`; tampered JWT cookie returns `307` and is deleted; Express `/health` is ok; no token/tampered token → `401`; operator token on admin route → `403`; admin token lists pending operators and verifies; unverified operator gets `403` with the exact pending message on `POST /batches`; after verify the same old operator token can create a batch (`201`) and the dashboard banner disappears because Express/server reload the fresh user from MongoDB; all temporary test users/batches were removed.
 - Validation run: ESLint (0 errors; one pre-existing warning in `hero.tsx`), `npx tsc --noEmit`, `node --check ../krishi-haat-server/index.js`, and `npm run build` all pass.
+
+### Phase B01 — Backend modular architecture refactoring (complete)
+
+- **Status:** Complete. Backend only was refactored; no frontend pages or auth configuration were changed. Existing endpoints and contracts are preserved.
+- **Backend structure (`../krishi-haat-server/`):**
+  - `index.js` — connects to MongoDB and starts the Express server.
+  - `src/app.js` — Express app setup: CORS, JSON parsing, `/` and `/health`, route registration, 404 and error handlers.
+  - `src/config/env.js` — loads `dotenv` and exports `PORT`, `CLIENT_URL`, `AUTH_URL` (issuer/audience), and `MONGODB_URL`.
+  - `src/config/database.js` — native MongoDB connection to existing `krishi-haat-DB`; exports `connectToMongoDB`, `getDb`, `isDatabaseConnected`.
+  - `src/middleware/verifyToken.js` — reads `Authorization: Bearer <token>`, verifies with `jose` (`createRemoteJWKSet` + `jwtVerify`) against `/api/auth/jwks` using issuer/audience `AUTH_URL`, then loads the fresh user from MongoDB `user` collection by `sub` and sets `req.user`.
+  - `src/middleware/verifyUser.js`, `verifyOperator.js`, `verifyAdmin.js` — role checks after `verifyToken`; `verifyOperator` also requires `isVerified: true` (uses exact existing pending-verification 403 message).
+  - `src/middleware/errorHandler.js` — JSON 404 handler and central error handler (uses `AppError` status/message; unexpected errors → 500).
+  - `src/utils/AppError.js` — small error class with `statusCode` and `message`.
+  - `src/modules/admin/` — `admin.route.js`, `admin.controller.js`, `admin.service.js` for pending operators and operator verification.
+  - `src/modules/batches/` — `batch.route.js`, `batch.controller.js`, `batch.service.js` for creating harvest batches.
+  - `.env.example` — placeholder environment names only (`MONGODB_URL`, `PORT`, `CLIENT_URL`, `BETTER_AUTH_URL`).
+- **Endpoints and module locations (paths unchanged — no `/api` prefix):**
+  - `GET /` and `GET /health` — `src/app.js`.
+  - `GET /admin/operators/pending` — `src/modules/admin/admin.route.js` (`verifyToken`, `verifyAdmin`).
+  - `PATCH /admin/operators/:id/verify` — `src/modules/admin/admin.route.js` (`verifyToken`, `verifyAdmin`).
+  - `POST /batches` — `src/modules/batches/batch.route.js` (`verifyToken`, `verifyOperator`).
+- **Authentication flow:** BetterAuth JWT plugin issues 7-day tokens (`iss`/`aud` = `BETTER_AUTH_URL`); client stores token in readable `krishi_jwt` cookie and sends `Authorization: Bearer <token>`; Express `verifyToken` validates signature/issuer/audience via BetterAuth JWKS using `jose`, then reads the fresh user from MongoDB so role and `isVerified` always reflect the database. Role/email/verification from request body/query is never trusted.
+- **Database status:** still native MongoDB driver (no Mongoose installed/configured yet). Existing `krishi-haat-DB` and BetterAuth `user` collection preserved; no new collections, no data migration, and no changes to BetterAuth session/account/verification/jwks collections. IDs remain `ObjectId`.
+- **Mongoose migration pending (next phase):** install `mongoose`, add schemas/models per module (users profile fields existing BetterAuth `user`, crops, batches, orders, payments), connect Mongoose to the same `krishi-haat-DB` without altering existing collections/IDs, migrate services gradually from native driver queries to models, verify indexes/fields, and keep existing endpoints/contracts unchanged.
+- **API prefix discrepancy:** assignment documents routes with `/api/...`, while existing Express routes intentionally have no `/api` prefix and the frontend `apiFetch` calls match them (`/batches`, `/admin/operators/pending`). Preserve current paths in this phase. Recommended coordinated migration later: mount an `/api` router in `src/app.js`, update all frontend `apiFetch` paths together, update CORS/Stripe callback and webhook URLs and docs, and redirect/alias old routes during transition to avoid breaking clients.
+- **Bug found and fixed during refactor:** the committed `index.js` had the JWKS key setup lines commented out, which would break token verification after a server reload. `src/middleware/verifyToken.js` restores the active `createRemoteJWKSet(new URL("/api/auth/jwks", AUTH_URL))`.
+- **Security observations (no architecture changes made):**
+  - JWT expiry is 7 days; readable `krishi_jwt` cookie is intentional so the token is visible in DevTools, but it is accessible to JavaScript (XSS risk) — consider HttpOnly/Secure cookie or short-lived access token + refresh rotation for production.
+  - Stateless JWTs are not individually revoked on logout; logout clears the cookie and BetterAuth session, but a stolen unexpired token remains valid until expiry (server still rejects deleted users via fresh DB lookup). Consider a short expiry and/or revocation/version check in future.
+  - Server-side checks are in place: signature/issuer/audience validation, fresh user lookup, role and `isVerified` enforcement, and 401/403 separation.
+- **Regression tests passed (with isolated temporary `b01_*` admin/operator/buyer accounts, later removed):** server starts and connects; `GET /health` 200; missing token → 401; tampered token → 401; buyer/operator on admin route → 403; buyer/admin on `POST /batches` → 403 `"Only operator accounts can create batches."`; unverified operator → 403 exact pending message; admin pending list → 200; invalid operator id → 400; missing operator → 404; admin verify → 200 `isVerified: true`; same old operator JWT then creates batch → 201 and invalid body → 400; verified operator removed from pending; CORS preflight allows `Authorization` + `Content-Type` for `http://localhost:3000`; operator/admin dashboards with JWT cookies return 200 and banner disappears after verification. All temporary users/sessions/accounts/batches deleted.
+- **Validation:** `node --check` passed for all 15 backend JS files; no frontend files were changed (ESLint/TypeScript/build unchanged from previous passing run). No dependencies installed in this phase.
+- **Remaining assignment requirements (next phases):** Mongoose models/modules for crops, final batches (full CRUD/status/lifecycle), orders, payments, dashboard aggregations, Stripe sandbox flow, Gemini AI module, admin/user management pages, seed data, server-side search/filter/sort/pagination with 9 per page, no-overselling atomic update, and final README/deployment docs.
+
+### Important assignment update — payment gateway is now Stripe
+
+- The assignment team replaced **SSLCommerz** with **Stripe Payment Gateway** because SSLCommerz is unavailable.
+- Stripe is now the required payment gateway. All future payment planning, schema/design, server routes, payment pages, sandbox testing, and documentation must use **Stripe**, not SSLCommerz.
+- Stripe is **not implemented yet**; it will be added in a later phase. Do not add SSLCommerz-related code or docs going forward.
+
+### Phase B02 — Mongoose configuration and database integration (complete)
+
+- **Status:** Complete. Backend migrated from direct native MongoDB driver queries to Mongoose while preserving all existing endpoints, response contracts, JWT authentication, operator verification, batch creation, and frontend behavior.
+- **Dependencies:** `mongoose` (`^9.13.6`) installed in `../krishi-haat-server` only (`package.json` and `package-lock.json` updated). Existing `mongodb` dependency kept in the server `package.json` (no direct imports remain in server `src`; BetterAuth on the client still uses its own MongoDB adapter). No frontend dependencies or source files changed.
+- **Files created:**
+  - `src/modules/users/user.model.js`
+  - `src/modules/batches/batch.model.js`
+- **Files modified:**
+  - `src/config/database.js`
+  - `src/middleware/verifyToken.js`
+  - `src/modules/admin/admin.service.js`
+  - `src/modules/batches/batch.service.js`
+  - `package.json`, `package-lock.json`
+  - `AGENTS.md`
+- **Mongoose connection:**
+  - Uses existing `MONGODB_URL` env variable via `src/config/env.js`.
+  - Connects to existing `krishi-haat-DB` with `dbName: "krishi-haat-DB"`.
+  - Uses one shared Mongoose connection (`mongoose.connect`), `connectToMongoDB()` name preserved, `isDatabaseConnected()` reports `mongoose.connection.readyState === 1`.
+  - Connection options set `autoIndex: false` so Mongoose does not add indexes to existing collections.
+  - Connection failure logs only `error.name` (no credentials/URI); server startup behavior and `GET /health` `{ status, database }` contract preserved.
+  - Old `getDb()` helper removed after all three usages (`verifyToken`, admin service, batch service) were migrated; services now check `isDatabaseConnected()` and return the same `503` message when disconnected.
+- **User model (`src/modules/users/user.model.js`):**
+  - Maps explicitly to existing BetterAuth collection `user` (not pluralized `users`; no duplicate collection created/renamed).
+  - Options: `collection: "user"`, `versionKey: false`, `autoIndex: false`; no unique/index constraints added.
+  - Fields: `name`, `email`, `image`, `emailVerified`, `role` (enum `user|operator|admin`, default `user`), `phone`, `district`, `address`, `farmName`, `isVerified` (default `false`), `createdAt`, `updatedAt`.
+  - No required constraints added on the BetterAuth collection; existing users (including Google-auth users and the 3 existing docs missing `role`/`isVerified`) remain compatible via fallbacks like `user.role || "user"`.
+  - Does not manage passwords, OAuth accounts, sessions, verification records, or JWT keys; BetterAuth keeps ownership of those.
+- **Batch model (`src/modules/batches/batch.model.js`):**
+  - Maps explicitly to existing collection `batches`; options `collection: "batches"`, `versionKey: false`, `autoIndex: false`; no new indexes.
+  - Fields matching current batch documents: `cropName`, `category`, `quantity` (positive number validation), `unit`, `price` (positive number validation), `harvestDate`, `operatorId` (**String**, preserving existing representation), `operatorName`, `farmName`, `district`, `status` (enum `open|dispatched|delivered|cancelled`, default `open`), `createdAt`.
+  - Final assignment batch schema (crop refs, `totalKg`, `availableKg`, `pricePerKg`, etc.) is intentionally deferred until after Admin Crop Management.
+- **Database operations migrated:**
+  - `verifyToken`: `User.findById(userId).lean()` after `mongoose.isValidObjectId` check; still verifies JWT via `jose` + BetterAuth JWKS with issuer/audience, returns same 401/403 behavior, and builds the same `req.user` from the fresh DB record.
+  - Admin service: `getPendingOperators()` uses `User.find(...).select(...).sort({ createdAt: 1 }).lean()` and stringifies `_id`; `verifyOperatorById(id)` uses `User.findOneAndUpdate(..., { new: true }).lean()`, keeping 400/404/500 messages and immediate verification visibility.
+  - Batch service: `createBatch()` validates body as before, creates with `Batch.create(batchData)`, returns `_id` stringified and same fields; Mongoose `ValidationError`/`CastError` mapped to existing `400` `"Please provide valid batch information."`; other errors to `500` `"Could not create the harvest batch."`.
+  - Remaining direct native driver usages in server `src`: **none**.
+- **Database verification:** collections remain exactly `account`, `batches`, `jwks`, `session`, `user`, `verification`; `user` indexes remain `_id_` and `user_email_uidx` (unique email from BetterAuth); `batches` indexes remain `_id_`; no `users` collection and no unexpected collections/indexes created. Existing 3 real users retained their IDs/data and still have missing `role`/`isVerified` (treated as `user`/`false`).
+- **Regression tests passed (temporary `b02_*` accounts created and fully removed):** BetterAuth signup and login work; JWT tokens issue and verify; missing token/tampered token → 401; buyer/operator on admin route → 403; buyer/admin on `POST /batches` → 403; invalid operator ID → 400; missing operator → 404; unverified operator → 403 exact pending message; admin pending list → 200 with same fields and string `_id`; admin verify → 200 with `isVerified: true` and no `__v`; same old operator JWT works after verification; valid batch → 201 with same response fields (string `operatorId`, string `_id`, `status: "open"`, no `__v`); invalid batch body → 400; Mongoose schema validation failure → 400 same message; verified operator removed from pending; admin/operator dashboards return 200 with JWT cookies and banner disappears after verification. All `b02_*` users/sessions/accounts/batches deleted.
+- **Validation:** `node --check` passed for all 18 backend JS files; no frontend files changed, so ESLint/TypeScript/build were not rerun.
+- **Security observations:** JWT architecture unchanged; fresh DB role/isVerified lookup preserved; no credentials are logged on connection failure; User model adds no uniqueness/index requirements to BetterAuth collection; existing B01 observations about 7-day JWT expiry, readable `krishi_jwt` cookie (XSS risk), and stateless token revocation still apply.
+- **Recommended next phase:** Admin Crop Management (Crop model/module + CRUD/active toggle/delete guard) then final Harvest Batch schema/management, using Stripe for all future payments.
+
+### Phase F03.1 — Harvest Batches Page UI Development (complete)
+
+- **Status:** Complete. Frontend-only phase: the public `/batches` listing page is built with typed temporary mock data. No Express server, Mongoose model, MongoDB record, BetterAuth/JWT config, dashboard, Login/Register behavior, or Home redesign was changed. Stripe remains the required future payment gateway (SSLCommerz is still replaced). Stopped after F03.1 as requested.
+- **Dependencies:** None added. Used existing Next.js 16.5.3, TypeScript, Tailwind, Framer Motion, and React Icons.
+- **Files created:**
+  - `src/types/batch.ts` — `HarvestBatch` (final assignment-compatible shape: `_id, cropId, cropName, category, title, description, image, district, harvestDate, totalKg, availableKg, pricePerKg, minOrderKg, deliveryCharge, status, operatorName, operatorEmail, farmName, createdAt`), `BatchStatus`, `BatchSortOption`, `BatchQuery`, `BatchListResult`.
+  - `src/lib/crop-categories.ts` — exact six categories (`Fruit`, `Vegetable`, `Rice & Grain`, `Fish`, `Honey & Dairy`, `Spice`) with type guard.
+  - `src/lib/districts.ts` — shared 64-district list + `isDistrict`; Register now imports this instead of its local array.
+  - `src/lib/batch-query.ts` — URL parsing/building (`parseBatchQuery`, `buildBatchesHref`), default query/sort, sort option labels, `BATCHES_PER_PAGE = 9`, `hasActiveBatchFilters`. Invalid category/district/sort/page values fall back to defaults; default values are omitted from URLs.
+  - `src/data/mock-batches.ts` — 22 temporary mock batches (never inserted into MongoDB): 18 `open` batches across all 6 categories and 15 districts (including 2 open batches with `availableKg: 0`, future harvest dates Jan–Jun 2027 relative to Dec 18 2026, unique 24-hex mock `_id`s, 15 mock `cropId`s) plus 4 non-open batches (dispatched/delivered/cancelled) kept to verify exclusion.
+  - `src/data/home-preview-batches.ts` — Home's 6 original preview batches extracted from `open-batches.tsx` (same data/visuals, `_id`s `b1`–`b6`, older 2026 dates kept for Home display only); shared with the temporary details lookup so Home preview links also work.
+  - `src/lib/mock-batch-service.ts` — temporary mock processing kept separate from UI: open-only public filter, case-insensitive search over `title + cropName`, category/district filters, 4 sorts (`latest` by `createdAt` desc default, `price-asc`, `price-desc`, `harvest-asc`), 9-per-page slicing, out-of-range page clamping, and `findMockBatchById` (open mock batches + Home preview IDs). Commented for later replacement by `GET /batches`.
+  - `src/components/batches/batch-card.tsx` — shared card extracted from `src/components/home/batch-card.tsx` (old file deleted), using the full `HarvestBatch` type, React Icons, Framer Motion with `useReducedMotion`, equal card heights (`h-full`, grid stretch), bottom-aligned button (`mt-auto`), lazy images, and a visible `Sold Out` badge when `availableKg <= 0` while keeping the crop chip and an active `View Details` link to `/batches/[id]`.
+  - `src/components/batches/batches-header.tsx` — compact header: “Fresh From the Farm” pill, “Explore Harvest Batches” heading, description “Discover fresh seasonal produce directly from verified farmers across Bangladesh.”, subtle green gradient matching Home.
+  - `src/components/batches/batch-filters.tsx` — search input (placeholder `"Search by crop or harvest title..."`), category select (`All Categories` + 6 exact values), district select (`All Districts` + 64 districts), sort select, results count (`Showing X–Y of Z harvest batches` / `0 harvest batches found`), and Clear Filters button; responsive 1/2/4-column grid.
+  - `src/components/batches/batch-pagination.tsx` — reusable pagination: Previous/Next, numbered pages with ellipsis, highlighted current page, disabled Previous on first page and Next on last page; hidden when 1 page or fewer.
+  - `src/components/batches/batch-empty-state.tsx` — icon, exact heading “No harvest batches found”, description “Try changing your search or filters to discover more harvests.”, Clear Filters button.
+  - `src/components/batches/batch-card-skeleton.tsx` — reusable card skeleton and 9-card grid skeleton matching card layout.
+  - `src/components/batches/batch-list-skeleton.tsx` — filter bar + grid skeleton used by `loading.tsx` and Suspense fallback.
+  - `src/components/batches/harvest-batches-view.tsx` — client view managing URL state: reads/sanitizes URL query via `useSearchParams`, debounces search input 350 ms, pushes filter/sort changes with `router.push(..., { scroll: false })`, resets `page` to 1 on any filter/search/sort change, replaces URL to clamped page when `?page` is out of range, syncs input/select values on browser back/forward and Clear Filters, computes mock results, renders the grid or empty state, and scrolls results into view on page change (respects reduced motion).
+  - `src/app/(main)/batches/page.tsx` — metadata (`Harvest Batches | KrishiHaat` + description), header, and `HarvestBatchesView` inside `<Suspense fallback={<BatchListSkeleton />}>`.
+  - `src/app/(main)/batches/loading.tsx` — route-level skeleton matching the page.
+  - `src/app/(main)/batches/[id]/page.tsx` — minimal clearly temporary details scaffold only (no full details/pre-order/payment): `Temporary details preview` banner, crop/category/title, notice that full details come next phase, Back to Harvest Batches link; resolves open mock + Home preview IDs, calls `notFound()` for unknown or non-open IDs. Uses `export const instant = false` and async `params` (Promise) so Next 16 Cache Components builds cleanly.
+- **Files modified:**
+  - `src/components/home/open-batches.tsx` — now renders the shared `HarvestBatchCard` with Home's 6 preview batches from `src/data/home-preview-batches.ts`; layout/heading/“View all batches” link unchanged.
+  - `src/app/(main)/register/page.tsx` — removed duplicated 64-district array and imported shared `DISTRICTS`; no behavior/markup change.
+  - `src/components/home/batch-card.tsx` — deleted (replaced by shared card).
+  - `AGENTS.md` — this section.
+- **URL state contract:** `/batches?search=mango&category=Fruit&district=Rajshahi&sort=price-asc&page=2`. Defaults are omitted (`latest`, page 1, empty filters), so `/batches` is the clean default URL. Search matches title + crop name; category uses exact values; district uses exact 64-district names; sort values `latest | price-asc | price-desc | harvest-asc`; `page` is a positive integer. Invalid values are safely treated as defaults. Reload restores state, browser back/forward works, and out-of-range pages are replaced with the clamped last page (`?page=99` → `?page=2` for the mock set).
+- **Visibility rules (mock layer):** public listing shows only `status: "open"`; open batches with `availableKg: 0` remain listed with a visible `Sold Out` badge and working `View Details` button; `dispatched`, `delivered`, and `cancelled` are excluded. Sold-out cards do not offer ordering (there is no ordering UI yet); the scaffold is read-only.
+- **Testing performed:**
+  - `npx eslint` (full project): 0 errors, 1 pre-existing warning in `src/components/home/hero.tsx` (unused eslint-disable directive); all new/modified files clean.
+  - `npx tsc --noEmit`: passed.
+  - `npm run build`: passed; routes unchanged plus `○ /batches` and `◐ /batches/[id]`. Existing routes `/`, `/login`, `/register`, `/auth/jwt`, `/dashboard/*`, `/api/auth/[...all]` remain present.
+  - Mock logic Node test (22 batches, 18 open, 2 sold out, 4 non-open, 64 districts, category counts Fruit 6 / Vegetable 4 / Rice & Grain 3 / Fish 2 / Honey & Dairy 2 / Spice 1, case-insensitive search, 4 sort orders, 9-per-page 2 pages, clamp `page=99`→2, invalid query fallback, combined filters, href builder): all passed.
+  - Headless Edge CDP end-to-end tests against the production build (`next start`): 54/54 checks passed — default 9 cards + clean `/batches`; header label/heading/description; 3/2/1 grid columns at 1280/820/390 px; pagination Next/Previous with correct disabled states/current page; page 2 has 2 Sold Out badges and active View Details links; category filter (6 Fruit, pagination hidden); filter change from page 2 resets page to 1; district filter (Dinajpur 2); combined search+category+district+sort URL and price-asc order (৳120 then ৳140); reload preserves URL/controls/results; browser back/forward restores controls and results; Clear Filters resets URL/controls and disables when inactive; empty search shows exact empty heading/description/count and its Clear Filters resets; invalid params fall back to defaults; out-of-range `?page=99` clamps to `?page=2` with 9 cards; sold-out card `View Details` navigates to scaffold and browser back returns to `?page=2`; regular card `View Details` works; Home preview `View Details` (`/batches/b1`) reaches scaffold; invalid details ID shows Next not-found UI; Home still renders 6 cards, `View all batches` links, footer; reduced-motion smoke renders 9 cards.
+  - Dev server checks: `/batches` 200 (9 articles), `/batches?search=mango` 200 (4), `/batches/b1` 200 (scaffold), `/batches/6721a1b2c3d4e5f6a7b80004` 200 (scaffold), `/` 200 (6 Home cards); `/login` and `/register` 200.
+- **Limitations / remaining work:**
+  - **Server-side search/filter/sort/pagination are still pending until backend integration.** F03.1 filters the mock array in the browser; the real `GET /batches` API with MongoDB query, open-only visibility, 9-per-page pagination, and matching response contract is not implemented yet.
+  - `/batches/[id]` is only a temporary scaffold; full batch details, pre-order form, overselling-safe ordering, and Stripe sandbox payment flow are future phases.
+  - Under Cache Components, `/batches` static shell contains header + skeleton and hydrates with URL state on the client; `/batches/[id]` unknown/non-open IDs render the not-found UI but may return HTTP 200 because the PPR shell streams (`instant = false` is set); not a functional blocker for the temporary scaffold.
+  - Home preview batches still use short `b1`–`b6` IDs and older 2026 dates for unchanged Home display; they are not part of the `/batches` listing and were intentionally not migrated to the new mock set.
+  - Card images are remote Unsplash URLs (network required); no image upload/optimization layer.
+  - No pixel-diff screenshot regression was done; layout/responsiveness was verified via computed grid columns and DOM assertions in headless Edge.
+- **Recommended next phase:** Full Harvest Batch Details page + pre-order flow (using real/staged data), then backend listing/batch APIs (final Mongoose batch schema, server-side query params and pagination), followed by orders/Stripe payment.
