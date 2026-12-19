@@ -215,3 +215,35 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
   - Card images are remote Unsplash URLs (network required); no image upload/optimization layer.
   - No pixel-diff screenshot regression was done; layout/responsiveness was verified via computed grid columns and DOM assertions in headless Edge.
 - **Recommended next phase:** Full Harvest Batch Details page + pre-order flow (using real/staged data), then backend listing/batch APIs (final Mongoose batch schema, server-side query params and pagination), followed by orders/Stripe payment.
+
+### Project-wide UI component preference (recorded during F03.2)
+
+- For future Edit/Update modals, Delete confirmation dialogs, and similar interactive components, prefer HeroUI.
+- Use shadcn/ui only when appropriate.
+- Do not install either library during F03.2 or in any future phase unless genuinely required.
+
+### Phase F03.2 — About Page (complete)
+
+- **Status:** Complete. Only the public About page was added; no backend, database, auth, existing page design, AI Assistant, or dependency changes.
+- **Files created:** `src/app/(main)/about/page.tsx`.
+- **Files modified:** `AGENTS.md`.
+- **Route and metadata:** `/about` in the existing `(main)` public layout (reused Navbar + Footer). Server component with metadata title `About KrishiHaat | Farm-to-Home Harvest Pre-Order` and a matching description. The existing Navbar auto-highlights About via `pathname.startsWith(href)`; no Navbar change was needed.
+- **Sections:**
+  1. About hero — green gradient matching Home, “About KrishiHaat” pill, “Fresh harvests, straight from the farm” heading, farm-to-home introduction, three feature points, and `/hero-image.png` in a rounded frame with a short caption.
+  2. Our Story — `/image2.png` produce basket plus copy explaining how produce passes through middlemen, how KrishiHaat shortens that path, and why pre-orders help farmers and buyers.
+  3. Our Mission & Vision — two cards with mission and vision statements.
+  4. How KrishiHaat Works — reused `src/components/home/how-it-works.tsx` unchanged (Choose a Harvest, Pre-order in kg, Pay Securely, Get It Delivered), keeping Home and About consistent.
+  5. Benefits — separate lists for Farmers & Operator Groups and Buyers, with no fake statistics.
+  6. Call to action — green panel with exactly two buttons: Browse Harvests → `/batches` and Sell Your Harvest → `/register`.
+- **Design and reuse:** existing green/cream palette, `max-w-7xl` containers, Home heading scale, Home button styles, `next/image` for existing public images, and React Icons (`FiArrowRight`, `FiCheckCircle`, `FiSun`, `FiUsers`, `FaLeaf`, `FaSeedling`). No new components or packages; `HowItWorks` is the only reused Home component. No fake statistics, testimonials, or unsupported business claims.
+- **Responsive behavior:** hero/story stack on mobile and become two columns on large screens; Mission/Vision and Benefits use 1 column on mobile and 2 from `md`; CTA buttons stack on mobile and sit side by side from `sm`.
+- **Testing:**
+  - `npx eslint "src/app/(main)/about/page.tsx"`: passed.
+  - `npx eslint` (full project): 0 errors, 1 pre-existing warning in `src/components/home/hero.tsx` (unused eslint-disable directive).
+  - `npx tsc --noEmit`: passed.
+  - `npm run build`: passed; `/about` is statically prerendered (`○ /about`) and all previous routes remain.
+  - Production `next start` checks: `/about` → 200 with correct title/description; all required section markers and both CTA links present; `/hero-image.png` and `/image2.png` → 200; About nav link has active classes; `/`, `/batches`, `/login`, `/register` still return 200.
+  - Headless Edge checks at 1280/820/390 px: 17/17 passed — content, reused 4 steps, images loaded, active nav, header/footer, no horizontal overflow, Benefits 2 columns on tablet, CTA row on desktop and stacked on mobile.
+- **Limitations:** About content is static copy; no live statistics or testimonials were added. The reused `HowItWorks` component still contains the existing “SSLCommerz sandbox” wording and was intentionally left unchanged to avoid redesigning Home; update it when payment integration is finalized (Stripe is the planned gateway).
+- **Suggested commit message:** `feat(about): add responsive About page with story, mission, benefits, and CTA`
+- **Recommended next phase:** Full Batch Details page + pre-order flow, then backend listing/batch APIs and Stripe integration.
