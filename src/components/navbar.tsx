@@ -9,7 +9,7 @@ import AuthBtn from "@/components/authbtn";
 const links = [
   { href: "/", label: "Home" },
   { href: "/batches", label: "Harvest Batches" },
-  { href: "/ai", label: "AI Assistant" },
+  { href: "/ai-assistant", label: "AI Assistant" },
   { href: "/about", label: "About" },
 ];
 

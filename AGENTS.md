@@ -247,3 +247,28 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - **Limitations:** About content is static copy; no live statistics or testimonials were added. The reused `HowItWorks` component still contains the existing “SSLCommerz sandbox” wording and was intentionally left unchanged to avoid redesigning Home; update it when payment integration is finalized (Stripe is the planned gateway).
 - **Suggested commit message:** `feat(about): add responsive About page with story, mission, benefits, and CTA`
 - **Recommended next phase:** Full Batch Details page + pre-order flow, then backend listing/batch APIs and Stripe integration.
+
+### Phase F03.3.1 — AI Assistant Basic Page Layout (complete)
+
+- **Status:** Complete. Basic `/ai-assistant` page layout only: no message input, chat functionality, fake AI responses, Gemini API integration, backend, database, auth, or dependency changes. Stopped after the layout phase as requested.
+- **Files created:** `src/app/(main)/ai-assistant/page.tsx`.
+- **Files modified:**
+  - `src/components/navbar.tsx` — AI Assistant navigation link changed from `/ai` to `/ai-assistant` so the new route is reachable and highlighted.
+  - `src/components/footer.tsx` — Quick Links AI Assistant link changed from `/ai` to `/ai-assistant`.
+  - `AGENTS.md` — this section.
+- **Route and metadata:** `/ai-assistant` inside the existing `(main)` public layout (reused Navbar and Footer). Server component with metadata title `AI Assistant | KrishiHaat` and a matching description. The AI Assistant nav item is highlighted via the existing `pathname.startsWith(href)` logic now that its href matches the route.
+- **Page content:**
+  - Green gradient header with a robot-icon pill, heading “KrishiHaat AI Assistant”, and the exact description “Get helpful guidance about seasonal crops, harvests, and pre-ordering.”
+  - Centered white chat container with a header strip (robot icon, “KrishiHaat Assistant”, “Seasonal crop & pre-order guide”), a welcome message bubble with a seedling avatar, and the exact welcome text: “Hello! I'm your KrishiHaat AI Assistant. I can help you learn about seasonal crops, discover harvests, and understand the pre-order process.”
+  - A small muted note stating that chat input and AI responses are coming in the next phase. No input, textarea, form, or fake responses exist.
+- **Design and reuse:** existing green/cream palette, Home heading scale, `rounded-3xl` cards, `max-w-7xl` page header and `max-w-3xl` chat container, React Icons (`FaRobot`, `FaSeedling`, `FiMessageCircle`). No new components or packages.
+- **Testing:**
+  - `npx eslint "src/app/(main)/ai-assistant/page.tsx" src/components/navbar.tsx src/components/footer.tsx`: passed.
+  - `npx eslint` (full project): 0 errors, 1 pre-existing warning in `src/components/home/hero.tsx`.
+  - `npx tsc --noEmit`: passed.
+  - `npm run build`: passed; `/ai-assistant` statically prerendered (`○ /ai-assistant`) and all previous routes remain.
+  - Production `next start` checks: `/ai-assistant` → 200 with correct title/description; heading, description, welcome message, and next-phase note present; nav and footer links point to `/ai-assistant`; active nav class applied; zero `<input>`, `<textarea>`, or `<form>` elements; `/`, `/about`, `/batches`, `/login`, `/register` still 200; no `/ai` references remain in `src`.
+  - Headless Edge checks at 1280/820/390 px: 11/11 passed — exact heading and welcome message, active nav, footer link, no form controls, no horizontal overflow, chat container fits desktop and mobile.
+- **Limitations / intentionally not implemented:** no message input, chat state, sending/submitting, Gemini API call, AI-generated content, server `modules/ai`, or persistence. Those belong to the upcoming AI Assistant chat/backend phases; the Gemini key must stay server-side in `.env` when implemented.
+- **Suggested commit message:** `feat(ai-assistant): add basic AI Assistant page layout`
+- **Recommended next phase:** AI Assistant chat UI (message input, loading/error states) and server-side Gemini integration in a modular `modules/ai` feature with real crop/batch context.

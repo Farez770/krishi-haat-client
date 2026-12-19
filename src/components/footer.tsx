@@ -9,7 +9,7 @@ const quickLinks = [
   { href: "/", label: "Home" },
   { href: "/batches", label: "Harvest Batches" },
   { href: "/about", label: "How It Works" },
-  { href: "/ai", label: "AI Assistant" },
+  { href: "/ai-assistant", label: "AI Assistant" },
 ];
 
 const categories = [
