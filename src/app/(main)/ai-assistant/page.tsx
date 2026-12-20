@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { FaRobot, FaSeedling } from "react-icons/fa6";
-import ChatInput from "@/components/ai/ChatInput";
+import { FaRobot } from "react-icons/fa6";
+import ChatContainer from "@/components/ai/ChatContainer";
 
 export const metadata: Metadata = {
   title: "AI Assistant | KrishiHaat",
@@ -67,22 +67,7 @@ export default function AiAssistantPage() {
               </div>
             </div>
 
-            <div className="relative flex min-h-[26rem] flex-col gap-5 bg-gradient-to-b from-green-50/70 via-white to-white p-5 sm:min-h-[30rem] sm:p-7 md:min-h-[34rem]">
-              <div className="flex items-start gap-3 sm:gap-4">
-                <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-green-700 text-white shadow-sm">
-                  <FaSeedling className="size-5" aria-hidden />
-                </span>
-                <div className="max-w-2xl rounded-2xl rounded-tl-md border border-green-100 bg-white/90 px-4 py-3 text-sm leading-7 text-gray-700 shadow-sm backdrop-blur md:text-base">
-                  Hello! I&apos;m your KrishiHaat AI Assistant. I can help you
-                  learn about seasonal crops, discover harvests, and understand
-                  the pre-order process.
-                </div>
-              </div>
-
-              <div className="mt-auto border-t border-green-100/80 pt-4">
-                <ChatInput />
-              </div>
-            </div>
+            <ChatContainer />
           </div>
         </div>
       </section>

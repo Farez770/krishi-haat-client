@@ -11,13 +11,23 @@ const suggestedQuestions = [
   "How can I become an operator?",
 ];
 
-export default function ChatInput() {
+type ChatInputProps = {
+  onSend: (message: string) => void;
+};
+
+export default function ChatInput({ onSend }: ChatInputProps) {
   const [message, setMessage] = useState("");
 
   const canSend = message.trim().length > 0;
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
+    const trimmedMessage = message.trim();
+    if (!trimmedMessage) return;
+
+    onSend(trimmedMessage);
+    setMessage("");
   };
 
   return (

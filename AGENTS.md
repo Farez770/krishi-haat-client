@@ -327,3 +327,27 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - **Change:** chat body `min-h-80 ... md:min-h-96` → `min-h-[26rem] sm:min-h-[30rem] md:min-h-[34rem]` (taller chat area on mobile, tablet, and desktop).
 - **Validation:** `npx eslint "src/app/(main)/ai-assistant/page.tsx"` and `npx tsc --noEmit` passed.
 - **Suggested commit message:** `style(ai-assistant): increase chat box height`
+
+### Phase F03.3.3 — Chat Messages and Conversation State (complete)
+
+- **Status:** Complete. Basic client-side conversation state implemented. No fake assistant responses, Gemini API, loading/error states, persistence (MongoDB/localStorage), backend, or new dependencies. `page.tsx` remains a Server Component.
+- **Files created:** `src/components/ai/ChatContainer.tsx` (`"use client"`).
+- **Files modified:**
+  - `src/components/ai/ChatInput.tsx` — added `onSend: (message: string) => void` prop; submit handler trims the message, ignores empty/whitespace input, calls `onSend(trimmedMessage)`, then clears the input with `setMessage("")`.
+  - `src/app/(main)/ai-assistant/page.tsx` — imports and renders `<ChatContainer />` in place of the inline welcome bubble and `<ChatInput />`; removed unused `FaSeedling` import. Header, layout, and metadata unchanged.
+  - `AGENTS.md` — this section.
+- **ChatContainer behavior:**
+  - `ChatMessage` type: `{ id: string; role: "user" | "assistant"; content: string }`.
+  - `useState<ChatMessage[]>([])` stores conversation messages; welcome message remains static above the message list.
+  - `handleSend` trims content, rejects empty strings, creates `{ id: crypto.randomUUID(), role: "user", content }` and appends with functional update `setMessages((prev) => [...prev, newMessage])`.
+  - User messages render right-aligned (`justify-end`) in green (`bg-green-700 text-white`) with a React Icons `FiUser` avatar; assistant messages (supported for future Gemini replies) render left-aligned with the `FaSeedling` avatar.
+  - Conversation area is scrollable (`max-h-[20rem] sm:max-h-[24rem] md:max-h-[28rem] overflow-y-auto`) while preserving the existing gradient chat body and HeroUI input/buttons.
+  - Enter key submission works through the form; Send button also submits.
+- **Testing:**
+  - `npx eslint "src/app/(main)/ai-assistant/page.tsx" "src/components/ai/ChatContainer.tsx" "src/components/ai/ChatInput.tsx"`: passed.
+  - `npx tsc --noEmit`: passed.
+  - `npm run build`: passed; `/ai-assistant` statically prerendered.
+  - Production `next start` → `/ai-assistant` HTTP 200.
+  - Headless Edge checks: 19/19 passed — welcome preserved, whitespace rejected/disabled, trimmed user message rendered right with green background and white text, no fake assistant reply, input cleared and Send disabled after send, suggestion + Enter submits and clears, multiple messages appended (9 rows), conversation area scrollable (`overflow-y: auto`, `scrollHeight > clientHeight`), mobile has no horizontal overflow.
+- **Suggested commit message:** `feat(ai-assistant): add chat messages and client-side conversation state`
+- **Recommended next phase:** Add assistant reply integration via a modular server-side Gemini `modules/ai` endpoint using real crop/batch context, plus loading and error states.
