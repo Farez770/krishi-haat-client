@@ -13,15 +13,18 @@ const suggestedQuestions = [
 
 type ChatInputProps = {
   onSend: (message: string) => void;
+  isLoading: boolean;
 };
 
-export default function ChatInput({ onSend }: ChatInputProps) {
+export default function ChatInput({ onSend, isLoading }: ChatInputProps) {
   const [message, setMessage] = useState("");
 
   const canSend = message.trim().length > 0;
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+
+    if (isLoading) return;
 
     const trimmedMessage = message.trim();
     if (!trimmedMessage) return;
@@ -49,6 +52,7 @@ export default function ChatInput({ onSend }: ChatInputProps) {
             type="button"
             variant="outline"
             size="sm"
+            isDisabled={isLoading}
             onClick={() => setMessage(question)}
             className="h-auto rounded-full border-green-200 bg-white px-3 py-1.5 text-left text-xs font-medium text-green-800 transition hover:border-green-300 hover:bg-green-50 sm:text-sm"
           >
@@ -60,6 +64,7 @@ export default function ChatInput({ onSend }: ChatInputProps) {
       <form onSubmit={handleSubmit} className="flex items-center gap-2">
         <Input
           fullWidth
+          disabled={isLoading}
           aria-label="Message"
           placeholder="Ask about crops, harvests or pre-orders..."
           value={message}
@@ -68,7 +73,7 @@ export default function ChatInput({ onSend }: ChatInputProps) {
         />
         <Button
           type="submit"
-          isDisabled={!canSend}
+          isDisabled={!canSend || isLoading}
           isIconOnly
           aria-label="Send message"
           variant="primary"

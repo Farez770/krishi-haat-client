@@ -351,3 +351,24 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
   - Headless Edge checks: 19/19 passed — welcome preserved, whitespace rejected/disabled, trimmed user message rendered right with green background and white text, no fake assistant reply, input cleared and Send disabled after send, suggestion + Enter submits and clears, multiple messages appended (9 rows), conversation area scrollable (`overflow-y: auto`, `scrollHeight > clientHeight`), mobile has no horizontal overflow.
 - **Suggested commit message:** `feat(ai-assistant): add chat messages and client-side conversation state`
 - **Recommended next phase:** Add assistant reply integration via a modular server-side Gemini `modules/ai` endpoint using real crop/batch context, plus loading and error states.
+
+### Phase F03.3.4 — AI Assistant Loading and Error States (complete)
+
+- **Status:** Complete. Prepared conditional loading and error UI for future Gemini API integration. No API calls, no `setTimeout` simulation, no fake replies or errors, no backend changes, no new dependencies. Both states are inactive in production (`isLoading = false`, `error = null`).
+- **Files modified:** `src/components/ai/ChatContainer.tsx`, `src/components/ai/ChatInput.tsx`, `AGENTS.md`.
+- **ChatContainer changes:**
+  - Added `const [isLoading, setIsLoading] = useState(false)` and `const [error, setError] = useState<string | null>(null)`.
+  - `handleSend` clears any previous error and ensures loading is false when a new message is added (`setError(null)`, `setIsLoading(false)`); no simulated request is started.
+  - When `isLoading` is true, renders a left-aligned assistant row with HeroUI `Spinner` (`size="sm"`, `color="current"`) and exact text `"KrishiHaat Assistant is thinking..."` inside a `role="status"` `aria-live="polite"` container.
+  - When `error` is non-null, renders HeroUI `Alert` with `status="danger"`, `Alert.Indicator`, `Alert.Title` “Assistant unavailable”, and `Alert.Description` showing the error string; placed between the conversation area and the input so it stays visible.
+  - Passes `isLoading={isLoading}` to `ChatInput`.
+- **ChatInput changes:**
+  - Added required `isLoading: boolean` prop.
+  - Input gets `disabled={isLoading}`; Send button uses `isDisabled={!canSend || isLoading}`; all suggested question `Button`s get `isDisabled={isLoading}`.
+  - Submit handler returns early when `isLoading` is true, preventing submission.
+- **Temporary verification:** States were temporarily set to `true` / a test error string, built, and verified in headless Edge; then reverted to `false` / `null`, rebuilt, and re-verified.
+  - Temporary loading/error checks: 13/13 passed — spinner + exact text, danger Alert with title/message, input/Send/all 4 suggestion buttons disabled, disabled suggestion click does not fill input, submission blocked, no horizontal overflow on desktop/mobile.
+  - Final normal-state checks after revert: build passed, `/ai-assistant` HTTP 200, no loading/error markup or temp test text in production HTML; previous conversation checks 19/19 passed (typing, sending, suggestions, Enter, scrolling, mobile).
+- **Validation:** `npx eslint "src/components/ai/ChatContainer.tsx" "src/components/ai/ChatInput.tsx"` passed; `npx tsc --noEmit` passed; `npm run build` passed.
+- **Suggested commit message:** `feat(ai-assistant): add loading and error UI states`
+- **Recommended next phase:** Integrate the modular server-side Gemini `modules/ai` endpoint and wire real loading/error state updates into `ChatContainer`.

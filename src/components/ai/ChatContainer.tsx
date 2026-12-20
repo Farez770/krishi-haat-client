@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Alert, Spinner } from "@heroui/react";
 import { FaSeedling } from "react-icons/fa6";
 import { FiUser } from "react-icons/fi";
 import ChatInput from "@/components/ai/ChatInput";
@@ -13,10 +14,15 @@ type ChatMessage = {
 
 export default function ChatContainer() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSend = (content: string) => {
     const trimmedContent = content.trim();
     if (!trimmedContent) return;
+
+    setIsLoading(false);
+    setError(null);
 
     const newMessage: ChatMessage = {
       id: crypto.randomUUID(),
@@ -71,11 +77,35 @@ export default function ChatContainer() {
             </div>
           )
         )}
+
+        {/* Loading state (for future Gemini API integration) */}
+        {isLoading && (
+          <div className="flex items-start gap-3 sm:gap-4" role="status" aria-live="polite">
+            <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-green-700 text-white shadow-sm">
+              <FaSeedling className="size-5" aria-hidden />
+            </span>
+            <div className="flex items-center gap-2 rounded-2xl rounded-tl-md border border-green-100 bg-white/90 px-4 py-3 text-sm text-gray-600 shadow-sm backdrop-blur">
+              <Spinner size="sm" color="current" className="text-green-700" aria-hidden />
+              KrishiHaat Assistant is thinking...
+            </div>
+          </div>
+        )}
       </div>
+
+      {/* Error state (for future Gemini API integration) */}
+      {error && (
+        <Alert status="danger" className="rounded-2xl">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>Assistant unavailable</Alert.Title>
+            <Alert.Description>{error}</Alert.Description>
+          </Alert.Content>
+        </Alert>
+      )}
 
       {/* Message input */}
       <div className="mt-auto border-t border-green-100/80 pt-4">
-        <ChatInput onSend={handleSend} />
+        <ChatInput onSend={handleSend} isLoading={isLoading} />
       </div>
     </div>
   );
