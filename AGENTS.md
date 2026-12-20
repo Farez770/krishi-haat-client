@@ -272,3 +272,28 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - **Limitations / intentionally not implemented:** no message input, chat state, sending/submitting, Gemini API call, AI-generated content, server `modules/ai`, or persistence. Those belong to the upcoming AI Assistant chat/backend phases; the Gemini key must stay server-side in `.env` when implemented.
 - **Suggested commit message:** `feat(ai-assistant): add basic AI Assistant page layout`
 - **Recommended next phase:** AI Assistant chat UI (message input, loading/error states) and server-side Gemini integration in a modular `modules/ai` feature with real crop/batch context.
+
+### Phase F03.3.1a — AI Assistant spacing refinement (complete)
+
+- **Status:** Complete. UI-only spacing refinement of `src/app/(main)/ai-assistant/page.tsx`; layout, content, colors, components, Navbar, and functionality unchanged. No chat logic or backend work added.
+- **Class changes:**
+  - Header container: `py-12 lg:py-16` → `pb-10 pt-6 sm:pt-8 lg:pb-12 lg:pt-10` to reduce Navbar-to-header gap and avoid excessive top padding.
+  - Heading: `text-4xl sm:text-5xl md:text-6xl` → `text-3xl md:text-4xl lg:text-5xl` for a compact, readable scale.
+  - Heading top margin: `mt-4` → `mt-3`; paragraph top margin: `mt-4` → `mt-2 md:mt-3` to tighten heading-to-paragraph spacing.
+  - Paragraph: `leading-8` → `leading-7` (keeps `text-base md:text-lg` readability).
+  - Chat section: `py-12 lg:py-16` → `py-8 sm:py-10 lg:py-12` for balanced spacing between sections.
+- **Validation:** `npx eslint "src/app/(main)/ai-assistant/page.tsx"` passed; `npx tsc --noEmit` passed.
+- **Suggested commit message:** `style(ai-assistant): tighten header spacing and responsive heading scale`
+
+### Phase F03.3.1b — AI Assistant chat card width and visual polish (complete)
+
+- **Status:** Complete. UI-only update to the chat card in `src/app/(main)/ai-assistant/page.tsx`; no chat functionality, inputs, backend, Navbar, or content changes. Welcome message, section headings, and description remain exactly the same.
+- **Width:** chat wrapper increased from `max-w-3xl` to `max-w-4xl lg:max-w-5xl` (wider on desktop, unchanged on mobile where padding controls width).
+- **Visual polish:**
+  - Soft green gradient glow behind the card.
+  - `rounded-[2rem]` card with `shadow-xl shadow-green-900/10` and a subtle `ring-1 ring-green-50`.
+  - Header changed to a green gradient strip with a frosted robot badge and a small “Preview” pill.
+  - Body gets a light green-to-white gradient, a larger `min-h-80 md:min-h-96` area, and a white translucent welcome bubble with `backdrop-blur`.
+  - Footer note separated with a top border and a second small “Preview” tag.
+- **Validation:** ESLint on the page passed; `npx tsc --noEmit` passed.
+- **Suggested commit message:** `style(ai-assistant): widen chat card and polish preview styling`
