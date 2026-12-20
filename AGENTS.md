@@ -411,3 +411,29 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - Check installed component versions and compatibility before using them.
 - Avoid mixing multiple component libraries for the same functionality unnecessarily.
 - These components are not implemented in Phase F04.2; the current phase only records the guidelines.
+
+### Phase F04.3 — Basic Dashboard Sidebar (complete)
+
+- **Status:** Complete. Added a basic shared desktop sidebar using the official shadcn/ui Sidebar. No sidebar role-specific navigation, top bar, mobile trigger/drawer, custom collapse control, page redesign, auth change, backend change, or new external dependency. Layout remains a Server Component.
+- **Availability check:** Before installation only `src/components/ui/button.tsx` existed; the Sidebar component was unavailable.
+- **Installation:** `npx shadcn add sidebar -y` (shadcn CLI `4.24.1`, project style `base-nova` with `@base-ui/react`). Required dependency: `cn` (already installed; `package.json` and `package-lock.json` unchanged). Existing `button.tsx` was skipped.
+- **Files created by shadcn CLI:** `src/components/ui/sidebar.tsx`, `sheet.tsx`, `tooltip.tsx`, `separator.tsx`, `skeleton.tsx`, `input.tsx`, and `src/hooks/use-mobile.ts`.
+- **Custom component created:** `src/components/dashboard/DashboardSidebar.tsx` (`"use client"` because it uses `usePathname` for the active Overview link).
+  - Uses the official `Sidebar`, `SidebarHeader`, `SidebarContent`, `SidebarGroup`, `SidebarGroupLabel`, `SidebarGroupContent`, `SidebarMenu`, `SidebarMenuItem`, and `SidebarMenuButton` primitives with Base UI `render={<Link ... />}`.
+  - Content only: KrishiHaat brand/logo linking to `/`, small “Navigation” section label, Overview link to `/dashboard` (active while `pathname.startsWith("/dashboard")`), and Back to Home link to `/`.
+  - React Icons used for custom icons: `FaLeaf` (brand), `FiGrid` (Overview), `FiArrowLeft` (Back to Home).
+  - Styling uses inline Tailwind utilities and existing green/cream theme tokens; default shadcn width is `16rem` (256px, within the 250–260px requirement). No trigger, rail, custom collapse control, role-specific links, or top bar were added.
+  - Official Sidebar behavior: desktop fixed sidebar at `md+` (768px+) with a matching gap element; below `md` no sidebar/drawer is shown (no trigger exists), so existing dashboard content gets full width.
+- **Layout updated:** `src/app/(dashboard)/dashboard/layout.tsx` still exports `instant = false` and calls `requireUser("/dashboard")`; it now wraps `<DashboardSidebar />` and `<SidebarInset>` (rendered as `<main>`) in `<SidebarProvider className="min-h-screen w-full bg-[#f7f3e8]">`. Content sits in `<div className="w-full flex-1 px-4 py-8 sm:px-6 lg:px-8">`; `min-w-0` on the inset prevents horizontal overflow. Auth protection remains proxy → layout → page-level `requireRole`.
+- **Generated hook adjustment:** `src/hooks/use-mobile.ts` was rewritten to use React `useSyncExternalStore` with the same `useIsMobile()` API (server snapshot `false`) so the generated code passes the project's React 19 `react-hooks/set-state-in-effect` ESLint rule.
+- **Tooling note:** Generated Tooltip components exist, but no tooltips are used yet, so `TooltipProvider` was not added to the root layout.
+- **Validation:**
+  - `npx eslint` (full project): 0 errors, 1 pre-existing warning in `src/components/home/hero.tsx`.
+  - `npx tsc --noEmit`: passed.
+  - `npm run build`: passed; all routes unchanged (`/dashboard` and role pages remain dynamic; public routes static/partial as before).
+  - Production `next start` checks: public `/`, `/about`, `/batches`, `/login`, `/register`, `/ai-assistant` return 200 with Navbar/Footer; all five unauthenticated dashboard URLs return 307 to `/login?redirect=<path>`.
+  - Headless Edge checks (temporary `b_f043_*` user/operator/admin accounts, all removed afterward): 58/58 passed — sidebar visible at 768/1024/1280px at ~255–256px with content beside it and no overlap/overflow; sidebar hidden below 768px (767/640/390px) with no Sheet open, content full width and accessible; brand/Navigation/Overview/Back to Home present with only 2 nav links; Overview active and routed through `/dashboard`; Back to Home shows public Navbar/Footer with no visible sidebar; buyer dashboard content; unverified operator banner and locked Add Batch page; admin pending operators section; user/operator/admin wrong-role redirects; logged-out `/dashboard/user` → `/login?redirect=...`; no unexpected browser console/runtime errors.
+  - Visual screenshots reviewed at 1280px and 390px.
+- **Not performed:** no real batch POST sent to the Express backend (backend not started); no pixel-diff regression.
+- **Suggested commit message:** `feat(dashboard): add basic shared desktop sidebar`
+- **Recommended next phase:** mobile dashboard navigation/drawer, dashboard top bar, then role-specific sidebar navigation and remaining dashboard pages.

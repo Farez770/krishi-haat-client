@@ -6,10 +6,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
-import {
-  decodeJwtPayload,
-  fetchJwtToken,
-} from "@/lib/jwt-cookie";
+import { decodeJwtPayload, fetchJwtToken } from "@/lib/jwt-cookie";
 import { FiCheck, FiEye, FiEyeOff, FiLock, FiMail } from "react-icons/fi";
 import { FaLeaf } from "react-icons/fa6";
 import { FcGoogle } from "react-icons/fc";
@@ -301,7 +298,7 @@ export default function LoginPage() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-green-800 px-6 text-sm font-semibold text-white shadow-sm transition hover:bg-green-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                    className="flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-green-800 px-6 text-lg font-semibold text-white shadow-sm transition hover:bg-green-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {loading ? "Logging in..." : "Login"}
                   </button>
@@ -309,8 +306,8 @@ export default function LoginPage() {
 
                 <div className="relative my-5 flex items-center justify-center">
                   <span className="absolute inset-x-0 h-px bg-gray-200" />
-                  <span className="relative rounded-full bg-white px-3 text-xs font-medium text-gray-500">
-                    or
+                  <span className="relative rounded-full bg-white px-3 text-sm font-medium text-gray-500">
+                    OR
                   </span>
                 </div>
 
