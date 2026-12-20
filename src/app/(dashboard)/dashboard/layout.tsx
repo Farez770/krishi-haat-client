@@ -15,8 +15,8 @@ export default async function DashboardLayout({
   await requireUser("/dashboard");
 
   return (
-    <section className="bg-[#f7f3e8] px-4 py-8 sm:px-6 lg:px-8">
-      <div className="mx-auto w-full max-w-6xl">{children}</div>
-    </section>
+    <main className="min-h-screen w-full bg-[#f7f3e8] px-4 py-8 sm:px-6 lg:px-8">
+      {children}
+    </main>
   );
 }

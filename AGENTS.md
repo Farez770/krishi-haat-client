@@ -372,3 +372,42 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - **Validation:** `npx eslint "src/components/ai/ChatContainer.tsx" "src/components/ai/ChatInput.tsx"` passed; `npx tsc --noEmit` passed; `npm run build` passed.
 - **Suggested commit message:** `feat(ai-assistant): add loading and error UI states`
 - **Recommended next phase:** Integrate the modular server-side Gemini `modules/ai` endpoint and wire real loading/error state updates into `ChatContainer`.
+
+### Phase F04.2 — Separate Dashboard Route Group (complete)
+
+- **Status:** Complete. Dashboard routes were separated from the public `(main)` layout so they no longer render the public Navbar and Footer. No sidebar, drawer, top bar, new features, route renames, auth changes, backend changes, or dependencies were added.
+- **Folder changes:**
+  - Moved the entire `src/app/(main)/dashboard/` folder to `src/app/(dashboard)/dashboard/`.
+  - Existing files now live at `src/app/(dashboard)/dashboard/layout.tsx`, `page.tsx`, `user/page.tsx`, `operator/page.tsx`, `operator/batches/new/page.tsx`, and `admin/page.tsx`.
+  - No `src/app/(dashboard)/layout.tsx` was created; the nested `dashboard/layout.tsx` still wraps all dashboard routes. `src/app/layout.tsx` remains the root layout with `Toast.Provider` and global providers, so HeroUI and toasts stay available everywhere.
+  - No import path changes were needed (imports use the `@/` alias or remain at the same depth).
+- **Layout change (`src/app/(dashboard)/dashboard/layout.tsx`):** replaced the narrow public styling (`<section>` + `max-w-6xl` wrapper) with a full-width `<main className="min-h-screen w-full bg-[#f7f3e8] px-4 py-8 sm:px-6 lg:px-8">`. `requireUser("/dashboard")` and `export const instant = false` are unchanged.
+- **Unchanged:** public `(main)` layout (still renders Navbar + Footer for `/`, `/about`, `/batches`, `/ai-assistant`, `/login`, `/register`), all dashboard page content, `requireUser`/`requireRole`, JWT verification in `proxy.ts` and `auth-server.ts`, operator verification banner/gating, and Add Batch form.
+- **URLs preserved (production build route list unchanged):** `/dashboard`, `/dashboard/user`, `/dashboard/operator`, `/dashboard/operator/batches/new`, `/dashboard/admin` — all dynamic (`ƒ`).
+- **Testing (production build + `next start`):**
+  - `npx eslint "src/app/(dashboard)/dashboard"`: passed.
+  - `npx tsc --noEmit`: passed after build regenerated `.next/types` for the moved routes.
+  - `npm run build`: passed; all previous routes present including every dashboard route.
+  - Unauthenticated curl: all five dashboard URLs return `307` to `/login?redirect=<path>`.
+  - Public routes `/`, `/about`, `/batches`, `/login`, `/register`, `/ai-assistant`: `200` with `<header>` + `<footer>`.
+  - Headless Edge with temporary `b_f042_*` JWT accounts: 19/19 checks passed — public `/about` and `/batches` keep Navbar + Footer; user `/dashboard` redirects to `/dashboard/user`; user opening admin/operator/new-batch routes redirects to `/dashboard/user`; buyer, operator, and admin dashboards render with zero `<header>`/`<footer>` elements; unverified operator sees the exact verification banner and disabled Add Batch button, and `/dashboard/operator/batches/new` shows “Add Batch is locked”; admin `/dashboard` → `/dashboard/admin` and admin opening user/operator routes redirects to `/dashboard/admin`; logged-out browser visit to `/dashboard/user` lands on `/login?redirect=...`.
+  - Verified operator check (temporarily set `isVerified: true`, reused old JWT): `/dashboard/operator` shows “Verified operator” with no pending banner; `/dashboard/operator/batches/new` shows “Add a harvest batch” and all AddBatchForm fields, without Navbar/Footer.
+  - All temporary test users, sessions, and accounts were removed afterward.
+- **Not performed:** no real batch POST was sent to the Express backend during this UI/routing phase (backend server was not started); Add Batch was verified by rendering the form/fields. No visual pixel-diff regression was run.
+- **Suggested commit message:** `refactor(dashboard): move dashboard routes into separate route group`
+- **Recommended next phase:** Build the dedicated dashboard layout shell (desktop sidebar, mobile drawer/sheet, top bar) following the guidelines below, then add the missing role-based dashboard pages.
+
+### Future Dashboard UI Guidelines (recorded during F04.2 — do not implement yet)
+
+- Prefer the **shadcn/ui Sidebar** component for desktop navigation and collapsible sidebar functionality.
+- Use **HeroUI Drawer** or **shadcn/ui Sheet** for mobile dashboard navigation, depending on compatibility with the chosen sidebar implementation.
+- Prefer **HeroUI** for buttons, dropdowns, tables, status chips, loading indicators, and interactive components.
+- Prefer **HeroUI Modal** for Edit/Update forms and Delete confirmation dialogs.
+- Use shadcn/ui alternatives when appropriate.
+- Use **React Icons** for navigation and action icons.
+- Use inline Tailwind CSS utility classes for customization.
+- Maintain the existing KrishiHaat color theme, typography, and compact spacing.
+- Reuse existing components before adding new ones.
+- Check installed component versions and compatibility before using them.
+- Avoid mixing multiple component libraries for the same functionality unnecessarily.
+- These components are not implemented in Phase F04.2; the current phase only records the guidelines.
