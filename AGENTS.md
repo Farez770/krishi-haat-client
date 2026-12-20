@@ -297,3 +297,33 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
   - Footer note separated with a top border and a second small “Preview” tag.
 - **Validation:** ESLint on the page passed; `npx tsc --noEmit` passed.
 - **Suggested commit message:** `style(ai-assistant): widen chat card and polish preview styling`
+
+### Phase F03.3.2 — AI Assistant Message Input (complete)
+
+- **Status:** Complete. Added a message input and four suggested question buttons to the existing chat container. No conversation history, message submission, fake responses, Gemini API, backend, or new dependencies. The page remains a Server Component; only the new input component is a Client Component.
+- **Files created:** `src/components/ai/ChatInput.tsx` (`"use client"` component).
+- **Files modified:**
+  - `src/app/(main)/ai-assistant/page.tsx` — imports and renders `ChatInput` in the chat body; removed the outdated “Chat input and AI responses are coming in the next phase.” note and the now-unused `FiMessageCircle` import. Existing layout, header, welcome bubble, colors, and container design preserved.
+  - `AGENTS.md` — this section.
+- **Component behavior:**
+  - Uses React `useState` with `message` (input value) and `setMessage`.
+  - HeroUI v3 `Input` (full width) with placeholder `"Ask about crops, harvests or pre-orders..."`, bound with `value={message}` and `onChange={(event) => setMessage(event.target.value)}`.
+  - HeroUI v3 `Button` as Send button (`isIconOnly`, `aria-label="Send message"`, `FiSend` icon); disabled via `isDisabled={!canSend}` where `canSend = message.trim().length > 0`.
+  - Four HeroUI `Button` (`variant="outline"`, `size="sm"`) suggested questions: “Which crops are in season?”, “How do I pre-order a harvest?”, “How does KrishiHaat work?”, “How can I become an operator?”. Clicking one calls `setMessage(question)` to fill the input.
+  - Form `onSubmit` calls `event.preventDefault()` — no message is sent and no state/response is generated.
+  - Suggestion area is labeled “Suggested questions” with a small “Preview” tag; layout wraps responsively with `flex-wrap` and consistent green theme.
+- **Testing:**
+  - `npx eslint "src/app/(main)/ai-assistant/page.tsx" "src/components/ai/ChatInput.tsx"`: passed.
+  - `npx tsc --noEmit`: passed.
+  - `npm run build`: passed; `/ai-assistant` still statically prerendered.
+  - Production `next start` → `/ai-assistant` HTTP 200.
+  - Headless Edge checks: 10/10 passed — input present with exact placeholder; Send disabled when empty; four suggestion buttons; outdated note removed; clicking suggestion fills input and enables Send; whitespace-only keeps Send disabled; form submission prevented (no navigation) and input value preserved.
+- **Suggested commit message:** `feat(ai-assistant): add message input with suggested questions`
+- **Recommended next phase:** Connect the chat UI with conversation state and a modular server-side Gemini `modules/ai` endpoint using real crop/batch context.
+
+### Phase F03.3.2a — Chat box height increase (complete)
+
+- **Status:** Complete. UI-only height adjustment in `src/app/(main)/ai-assistant/page.tsx`; no content, functionality, or component changes.
+- **Change:** chat body `min-h-80 ... md:min-h-96` → `min-h-[26rem] sm:min-h-[30rem] md:min-h-[34rem]` (taller chat area on mobile, tablet, and desktop).
+- **Validation:** `npx eslint "src/app/(main)/ai-assistant/page.tsx"` and `npx tsc --noEmit` passed.
+- **Suggested commit message:** `style(ai-assistant): increase chat box height`

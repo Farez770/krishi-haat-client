@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { FaRobot, FaSeedling } from "react-icons/fa6";
-import { FiMessageCircle } from "react-icons/fi";
+import ChatInput from "@/components/ai/ChatInput";
 
 export const metadata: Metadata = {
   title: "AI Assistant | KrishiHaat",
@@ -67,7 +67,7 @@ export default function AiAssistantPage() {
               </div>
             </div>
 
-            <div className="relative flex min-h-80 flex-col gap-5 bg-gradient-to-b from-green-50/70 via-white to-white p-5 sm:p-7 md:min-h-96">
+            <div className="relative flex min-h-[26rem] flex-col gap-5 bg-gradient-to-b from-green-50/70 via-white to-white p-5 sm:min-h-[30rem] sm:p-7 md:min-h-[34rem]">
               <div className="flex items-start gap-3 sm:gap-4">
                 <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-green-700 text-white shadow-sm">
                   <FaSeedling className="size-5" aria-hidden />
@@ -79,14 +79,8 @@ export default function AiAssistantPage() {
                 </div>
               </div>
 
-              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-green-100/80 pt-4">
-                <p className="flex items-center gap-2 text-xs text-gray-400 md:text-sm">
-                  <FiMessageCircle className="size-4 shrink-0" aria-hidden />
-                  Chat input and AI responses are coming in the next phase.
-                </p>
-                <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700 ring-1 ring-green-100">
-                  Preview
-                </span>
+              <div className="mt-auto border-t border-green-100/80 pt-4">
+                <ChatInput />
               </div>
             </div>
           </div>
