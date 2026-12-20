@@ -68,7 +68,7 @@ const roleNavItems: Record<DashboardRole, NavItem[]> = {
   ],
   admin: [
     { label: "Overview", href: "/dashboard/admin", icon: FiGrid },
-    { label: "Manage Crops", icon: FaSeedling },
+    { label: "Manage Crops", href: "/dashboard/admin/crops", icon: FaSeedling },
     { label: "Manage Users", icon: FiUsers },
     { label: "All Batches", icon: FiLayers },
     { label: "Transactions", icon: FiDollarSign },

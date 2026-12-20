@@ -16,6 +16,22 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- END:nextjs-agent-upgrade -->
 
+## Permanent project instructions (KrishiHaat — read first)
+
+These instructions apply to the KrishiHaat project only, until the project is complete, including all future sessions. They do not override the Next.js blocks above.
+
+1. **Read `PROJECT_REQUIREMENTS.md` before every task.** It is the checklist of every requirement, business rule, database field, API contract, UI requirement, mandatory feature, challenge, and deployment guideline from the assignment document (Assignment 10 · CAT 0008). Read it fully at the start of a task and re-read the sections the task touches.
+2. **Follow all requirements.** Do not skip, silently drop, or substitute requirements. If a requirement cannot be implemented in the current step, keep it unchecked in `PROJECT_REQUIREMENTS.md` and say so explicitly.
+3. **Never mark incomplete features as completed.** `[x]` in `PROJECT_REQUIREMENTS.md` means implemented **and verified** (code reviewed, and where applicable lint/typecheck/build or a functional check passed). Use `[~]` for partial work and `[ ]` for not started. Add a short evidence note when a status changes.
+4. **Update the checklist after each verified implementation.** Change only the items actually completed, update the "Last status review" date, and note any new deviation under "Known Deviations / Decisions Needed".
+5. **Also keep the phase history below up to date** (phase name, files changed, tests run, limitations, suggested commit message, recommended next phase), as previous phases do.
+6. **Payments use Stripe, not SSLCommerz.** The assignment team replaced SSLCommerz. Never add SSLCommerz code, env vars, URLs, or docs. Wherever the assignment text says SSLCommerz, implement Stripe (sandbox/test mode).
+7. **The Gemini API key stays on the Express server only.** Never expose it to the client bundle or a `NEXT_PUBLIC_` variable. The client must call our own API.
+8. **Keep the modular server pattern** for every new feature: `modules/<feature>/` with route, controller, service, and Mongoose model where applicable.
+9. **Do not trust client-supplied roles, ownership, prices, or totals.** Authorize from the JWT-verified, freshly loaded MongoDB user; calculate money on the server.
+10. **Re-verify before claiming.** When a phase changes behavior, run the project's checks (`npx eslint`, `npx tsc --noEmit`, `npm run build` for the client; `node --check` for server files) and record the results.
+11. **Future UI phases use HeroUI for Add, Edit, Delete, and confirmation modals.** For crop/user/batch management and any other future dashboard UI, use HeroUI components (and HeroUI Modal for edit/update forms and delete/cancel confirmations). Keep this instruction in the project instructions for all later phases.
+
 ## Project progress
 
 ### Login page redesign (current)
@@ -542,3 +558,210 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
   - No pixel-diff regression.
 - **Suggested commit message:** `feat(dashboard): add sidebar collapse trigger and mobile drawer`
 - **Recommended next phase:** implement the missing dashboard pages (starting with profile or admin crop/user management) and enable each sidebar item as its page is added.
+
+### Phase FS01.2.1 — Environment Configuration (complete)
+
+- **Status:** Complete. Backend-only environment hardening. No API routes, response shapes, JWT/role middleware, database names, models, collections, records, dependencies, or client files were changed. Real `.env` values were not read, printed, or modified.
+- **Files modified (server repo `../krishi-haat-server/`):** `src/config/env.js`, `src/config/database.js`, `index.js`, `.gitignore`, `.env.example`. No new files; no dependencies installed.
+- **Startup validation (`src/config/env.js`):**
+  - `dotenv.config()` still loads `.env` first; validation then runs before Express or Mongoose loads.
+  - Collects every problem and throws one `EnvironmentError` (`name = "EnvironmentError"`) listing variable names only — values are never included in messages.
+  - `PORT`: optional; defaults to `5000`. If present must be a whole number in `1–65535`.
+  - `CLIENT_URL`: must be an absolute `http(s)` URL with a host name, no spaces, no placeholder `<`/`>`, no embedded credentials. In development it defaults to `http://localhost:3000`; in production (`NODE_ENV=production`) it is required.
+  - `BETTER_AUTH_URL`: same URL validation. In development it falls back to `CLIENT_URL` (then `http://localhost:3000`); in production it is required explicitly.
+  - `MONGODB_URL`: always required. Format-only validation (no credentials printed): must start with `mongodb://` or `mongodb+srv://`, no whitespace, no placeholder `<`/`>`, parseable with a host name.
+  - Trailing slashes are stripped from both URLs (all trailing slashes, not just one). Exports `PORT`, `CLIENT_URL`, `AUTH_URL` (unchanged names), `MONGODB_URL`, plus `isProduction` and `EnvironmentError`.
+- **Fail-fast database startup (`src/config/database.js`, `index.js`):**
+  - `connectToMongoDB()` now throws on failure (logs only `error.name`) instead of swallowing the error.
+  - `index.js` loads config with dynamic imports inside `try/catch` so an invalid environment prints `KrishiHaat API did not start: Invalid server configuration: ...` and sets `process.exitCode = 1` instead of showing a stack trace or starting Express.
+  - The initial MongoDB connection is awaited before `app.listen`; if it fails, the server logs "the initial MongoDB connection failed." and exits `1` without listening. Same `dbName: "krishi-haat-DB"`, `autoIndex: false` connection options, and same `isDatabaseConnected()` helper.
+- **Git ignore / template:**
+  - Server `.gitignore` now ignores `.env` and `.env.*` but un-ignores `.env.example` (`!.env.example`); `node_modules` still ignored.
+  - `.env.example` rewritten with safe placeholder values only: `NODE_ENV=development`, local MongoDB placeholder `mongodb://127.0.0.1:27017/krishi-haat-DB`, a commented Atlas placeholder example, `PORT=5000`, `CLIENT_URL=http://localhost:3000`, `BETTER_AUTH_URL=http://localhost:3000`, with short comments explaining production requirements. No real credentials.
+- **Tests performed (all passed):**
+  - `node --check` on `index.js`, `src/config/env.js`, `src/config/database.js`.
+  - Safe startup failures (all exit code `1`, no "listening" line): missing/empty `MONGODB_URL`; `PORT=abc`; `PORT=70000`; `NODE_ENV=production` with empty `CLIENT_URL` and `BETTER_AUTH_URL` (both problems reported together); `MONGODB_URL=not-a-mongo-url`; placeholder `mongodb+srv://<user>:<pass>@cluster/db`; `CLIENT_URL=ftp://example.com`; `BETTER_AUTH_URL=not-a-url`.
+  - DB failure: unreachable local MongoDB (short selection timeout) → `MongoDB connection failed: MongooseServerSelectionError`, server did not start, exit `1`. Same result with `NODE_ENV=production` and valid production URLs, confirming URL validation passes for valid production config while DB failure still blocks startup.
+  - Valid startup against real `.env` on an isolated test port (`PORT=5055` override): connected to MongoDB, listened successfully; `GET /health` → `200 {"status":"ok","database":true}`; `GET /` → `200` text; `GET /admin/operators/pending` without token → `401 {"message":"Please log in to continue."}`; unknown route → `404 {"message":"Route not found."}`; CORS preflight for `http://localhost:3000` → `204` with `Access-Control-Allow-Origin: http://localhost:3000`, `Access-Control-Allow-Headers: Content-Type,Authorization`. Test server stopped afterward.
+  - Git ignore checks: `.env` ignored, `.env.local` and `.env.production` ignored, `node_modules` ignored, `.env.example` NOT ignored (`git status` shows `?? .env.example`).
+- **Not performed:** no real database writes, no changes to admin/batch routes or middleware, no production deployment check, no client changes.
+- **Suggested commit message:** `feat(server): validate environment configuration and fail fast on startup errors`
+- **Recommended next phase:** server-side `/api` prefix migration or the `crops` module (Admin Crop Management), using the existing route/controller/service/model pattern.
+
+### Phase FS01.2.2 — JWT Verification Hardening (complete)
+
+- **Status:** Complete. Backend-only change to `../krishi-haat-server/src/middleware/verifyToken.js`. No dependencies installed; no route, role middleware, token issuance, expiration duration, logout, database model/record, or client changes. No tokens, keys, or secrets were printed.
+- **Algorithm confirmation:** `krishi-haat-client/src/lib/auth.ts` uses the BetterAuth `jwt()` plugin without overriding the algorithm; the installed BetterAuth JWT plugin's default is `jwks.keyPairConfig.alg = "EdDSA"` with curve `Ed25519` (`node_modules/better-auth/dist/plugins/jwt/adapter.mjs`, `utils.mjs`, `types.d.mts`). The live `GET /api/auth/jwks` response publishes keys with `kty: "OKP"`, `crv: "Ed25519"`, `alg: "EdDSA"`. Therefore the server allowlist is `["EdDSA"]`.
+- **Change in `verifyToken.js`:**
+  - Added `const ALLOWED_ALGORITHMS = ["EdDSA"]` and passed `algorithms: ALLOWED_ALGORITHMS` to `jwtVerify`.
+  - Added `requiredClaims: ["sub", "exp"]` to `jwtVerify`.
+  - Replaced the case-sensitive `startsWith("Bearer ")` + `slice` parsing with `/^Bearer[ \t]+(\S+)$/i` on the trimmed header, so the scheme is case-insensitive, multiple spaces are accepted, surrounding whitespace is tolerated, and tokens containing spaces are rejected. Missing/empty/malformed headers still return the same generic `401 { message: "Please log in to continue." }`.
+  - Preserved: `issuer`/`audience` = `AUTH_URL`, `createRemoteJWKSet` against `/api/auth/jwks`, generic `401` invalid/expired message for any `jwtVerify` failure, `503 "Database is not connected yet."` when DB is not connected, `401 "Invalid login token."` for non-ObjectId sub, fresh `User.findById(userId).lean()` load, `401 "User not found. Please log in again."` for deleted users, and the `req.user` shape used by role middleware.
+- **Tests performed (temporary test script in server dir, removed afterward; temporary `b_fs0122_*` BetterAuth account deleted — verified 0 leftover users/batches; test servers on ports 5056/5057 and harness JWKS server on 5100 stopped): 37/37 checks passed.**
+  - Real BetterAuth flow: temporary account created via `POST /api/auth/sign-up/email`, signed in via `POST /api/auth/sign-in/email`, real JWT fetched from `GET /api/auth/token`.
+  - Real JWT accepted with `Bearer`, `bearer`, `BEARER`, `bEaReR`, multiple spaces, and surrounding spaces → reached role check (`403 "Admin access is required."` for a buyer).
+  - Generic 401 for no header, empty header, `Bearer`, `Bearer   `, wrong scheme (`Token ...`), `Basic ...`, token containing a space. Malformed tokens (`abc.def.ghi`, `not-a-jwt`) → `401` invalid/expired message. Tampered payload (changed role in payload, original signature) → `401` invalid/expired.
+  - Role authorization still works with the real JWT: buyer `POST /batches` → `403 "Only operator accounts can create batches."`; after DB role change to unverified operator → `403` exact pending-verification message; after DB role change to admin → `GET /admin/operators/pending` → `200` array (old JWT claims still said `role: "user"`, proving fresh DB lookup is preserved). `GET /health` → `200`.
+  - Harness JWKS server + separate Express instance (`BETTER_AUTH_URL` pointed at the harness) for edge tokens signed with test keys: valid EdDSA token accepted (reached role check); expired token → `401`; token missing `exp` (valid signature and sub) → `401` (requiredClaims); token missing `sub` → `401`; token signed by a different Ed25519 key → `401`; validly signed `RS256` token whose RSA key **was published in the JWKS** → `401` (proves the algorithm allowlist rejects unapproved algorithms); `HS256` → `401`; `alg: none` → `401`; wrong issuer → `401`; wrong audience → `401`; valid token for a non-existent user → `401 "User not found. Please log in again."`.
+  - Direct middleware call with a valid EdDSA token while Mongoose was not connected → `503 "Database is not connected yet."` and `next` not called.
+  - `node --check src/middleware/verifyToken.js` passed.
+- **Not performed / unverified:** no live production check; expiry boundary/clock-skew window not tested at the second level (normal expired token tested); no load/concurrency test; no changes to server env validation or database records beyond the temporary test account that was removed.
+- **Suggested commit message:** `fix(server): harden JWT verification with EdDSA allowlist and required claims`
+- **Recommended next phase:** backend `/api` prefix migration or `crops` module, then orders/payments with Stripe and the remaining protected routes reusing the hardened `verifyToken`.
+
+### Phase FS02.1 — Crop Mongoose Model (complete)
+
+- **Status:** Complete. Server-only phase: created `../krishi-haat-server/src/modules/crops/crop.model.js`. No API routes, controllers, services, seed data, frontend components, dependencies, existing models, or existing database records were changed or added.
+- **Model (`src/modules/crops/crop.model.js`):**
+  - Follows existing conventions (`import mongoose from "mongoose"`, `mongoose.models.Crop || mongoose.model("Crop", cropSchema)`, `versionKey: false`, `autoIndex: false`).
+  - Collection name is exactly `"crops"`; IDs are automatic Mongoose `ObjectId`s.
+  - Fields: `name` (String, required, `unique: true`, trim), `category` (String, required, enum `Fruit | Vegetable | Rice & Grain | Fish | Honey & Dairy | Spice`), `image` (String, required), `season` (String, required, trim), `description` (String, required, trim), `isActive` (Boolean, default `true`), `createdAt` (Date, default `Date.now`).
+  - Named exports: `CROP_CATEGORIES` (reusable category list, matching client `src/lib/crop-categories.ts`), `cropSchema`, and `ensureCropIndexes()`.
+- **Unique index initialization (safe, documented in model comments):**
+  - `autoIndex: false` on the shared connection and schema means Mongoose does not create indexes on startup and does not touch other collections.
+  - `name: { unique: true }` declares the unique index in the schema (`cropSchema.indexes()` → `[{ name: 1 }, { unique: true, _autoIndex: false }]`).
+  - `ensureCropIndexes()` checks `isDatabaseConnected()`, then runs `Crop.collection.createIndex({ name: 1 }, { unique: true })`. It is idempotent (a repeat call is a no-op), never drops other indexes, and fails loudly if duplicates already exist. Intended to be called once after `connectToMongoDB()` from a deployment step or one-off migration script when the crops API/startup wiring is added.
+  - After the index exists, duplicate names raise MongoDB error code `11000`; future crop services must catch it and return a friendly conflict/validation message.
+- **Tests performed (temporary `.tmp-fs021-test.mjs` in server dir, removed afterward): 47/47 passed.**
+  - `node --check src/modules/crops/crop.model.js` passed.
+  - Valid document passes validation; `_id` is `ObjectId`; model name `Crop`; collection name `crops`; `batches` and `user` models/collections unchanged.
+  - Defaults: `isActive` is `true`, `createdAt` is a current `Date`; custom `false`/date accepted.
+  - Trimming: `name`, `season`, `description` trimmed (and trimmed values validate).
+  - Required: missing or empty `name`, `category`, `image`, `season`, `description` each fail; whitespace-only `name` fails after trim.
+  - Category: all six exact categories accepted; `Fruits`, `fruit`, `FISH`, `Other`, `Honey`, `Rice and Grain`, `" Spice "` rejected with enum validation error.
+  - Index definition: schema declares exactly one non-`_id` index on `{ name: 1 }` with `unique: true`.
+  - `ensureCropIndexes()` rejects with `"Database is not connected yet."` before connecting.
+  - Against MongoDB: connected, ran `ensureCropIndexes()` twice (idempotent), verified `crops` collection exists and has index `name_1` (`{ name: 1 }`, `unique: true`); `crops` has 0 documents (no test data inserted); existing `batches` indexes unchanged (only `_id_`). Disconnected cleanly.
+  - Test used `validateSync()`; Mongoose 9 prints a deprecation warning for it (test-only, not in app code).
+- **Limitations / not done:** no CRUD routes/controllers/services, no seed data, no startup/migration wiring for `ensureCropIndexes()` yet, duplicate-insert error path not exercised because no documents were written to the database, and the collection was created implicitly by the unique-index creation (empty, no records). Mongoose validation is not a substitute for the unique index; the index is the enforcement.
+- **Suggested commit message:** `feat(server): add Crop Mongoose model with unique name index helper`
+- **Recommended next phase:** Crop module route/controller/service (Admin Crop CRUD) reusing `ensureCropIndexes()` and HeroUI modals for the future admin UI.
+
+### Phase FS02.2 — Create and Read Crop APIs (complete)
+
+- **Status:** Complete. Server-only phase: added the crop create/read module and wired it into Express. No update/delete/toggle endpoints, image upload, seed data, frontend components, packages, existing models, or existing records were changed. The permanent HeroUI instruction for future Add/Edit/Delete/confirmation modals remains in place (permanent rule #11).
+- **Files created (server repo `../krishi-haat-server/`):**
+  - `src/modules/crops/crop.route.js` — Express router mounted at `/crops` in `src/app.js`.
+  - `src/modules/crops/crop.controller.js` — `addCrop`, `listCrops`, `listActiveCrops`.
+  - `src/modules/crops/crop.service.js` — validation, duplicate handling, and queries using the existing `Crop` model and `AppError`.
+  - `src/middleware/verifyVerifiedOperatorOrAdmin.js` — allows an admin or a verified operator (`role === "operator" && isVerified === true`); returns `401 "Please log in to continue."` if `req.user` is missing and `403 "Only verified operators or admins can access active crops."` otherwise.
+- **Files modified:**
+  - `src/app.js` — imports `crop.route.js` and mounts `app.use("/crops", cropRouter)` (paths have no `/api` prefix, matching existing routes).
+  - `index.js` — calls `ensureCropIndexes()` after the initial `connectToMongoDB()` and before `app.listen(...)`; if it fails, logs the error type only, closes the Mongoose connection so the process can exit, sets exit code `1`, and does not start listening.
+  - `AGENTS.md`, `PROJECT_REQUIREMENTS.md` — verified progress recorded.
+- **Endpoints (all reuse `verifyToken`; response conventions follow existing modules):**
+  - `POST /crops` — `verifyToken` + `verifyAdmin`. Success: `201 { message: "Crop created successfully.", crop }`; `crop` has string `_id`, no `__v`, `isActive` defaults to `true` (optional boolean accepted), `createdAt` from model default. Invalid input → `400` with a specific friendly message; duplicate name → `409 "A crop with this name already exists."`.
+  - `GET /crops` — `verifyToken` + `verifyAdmin`. Returns a raw JSON array of all crops (active and inactive), sorted by `name` ascending, with string `_id`.
+  - `GET /crops/active` — `verifyToken` + `verifyVerifiedOperatorOrAdmin`. Returns a raw JSON array of `isActive: true` crops only, sorted by `name` ascending. Buyers and unverified operators → `403`.
+- **Validation in `crop.service.js`:**
+  - Body must be a JSON object (arrays/non-objects treated as `{}`); string fields are trimmed. Required: `name`, `category`, `image`, `season`, `description` — missing/empty/whitespace/non-string values return `400` with field-specific messages.
+  - `category` must be one of the six exact values (`Fruit`, `Vegetable`, `Rice & Grain`, `Fish`, `Honey & Dairy`, `Spice`); message: `"Category must be one of: ..."`.
+  - `image` must be an absolute `http://` or `https://` URL with a hostname; rejects relative paths, protocol-relative URLs, `ftp:`, `javascript:`, `data:`, URLs with spaces, and URLs containing `<`/`>`.
+  - `isActive` if provided must be a boolean (`"isActive must be true or false."`).
+  - Duplicate handling: friendly `findOne({ name })` pre-check plus a catch for MongoDB duplicate-key error `11000` (race-safe with the unique index) → `AppError(409, ...)`. Mongoose `ValidationError`/`CastError` → `400 "Please provide valid crop information."`; other database errors log only `error.name` and return `500 "Could not create the crop."` / `"Could not load crops."` / `"Could not load active crops."`; disconnected DB → `503 "Database is not connected yet."` (`verifyToken` normally catches this first).
+- **Tests performed (temporary `.tmp-fs022-test.mjs` in server dir, removed afterward; temporary `b_fs022_*` BetterAuth accounts and crops deleted; test server on port 5058 stopped): 60/60 checks passed.**
+  - Startup with real env: server connected to MongoDB, created/confirmed `name_1` unique index on `crops` before listening, `/health` → `200 { status: "ok", database: true }`.
+  - Authorization: no token on all three routes → `401 "Please log in to continue."`; buyer → `403` admin-required on `POST/GET /crops` and `403` verified-operator/admin message on `/crops/active`; unverified operator → same `403`s; verified operator → `403` admin-required on `POST/GET /crops` but `200` array on `GET /crops/active`. Tokens were issued while accounts still had `role: "user"`, then DB roles were changed — proving fresh DB role lookup.
+  - Validation: empty body, whitespace/non-string name, missing/invalid category, missing/invalid image URLs (relative, non-URL, `ftp`, `javascript`, protocol-relative, space, angle brackets, `data:`), missing/whitespace season and description, non-boolean `isActive`, and JSON array body all rejected with `400`; no crops created by invalid requests.
+  - Creation: valid admin create → `201` with exact message, string 24-hex `_id`, matching fields, `isActive: true`, valid `createdAt`, no `__v`; trimmed fields and `http://` image accepted; explicit `isActive: false` accepted; duplicate name (exact and with surrounding spaces) → `409`; concurrent duplicate requests → exactly one `201` and one `409` via the unique index.
+  - Reads: admin `GET /crops` returned all created crops including inactive, sorted ascending, string `_id`, no `__v`; admin and verified operator `GET /crops/active` returned only active crops (excluded the inactive one), sorted; existing `GET /admin/operators/pending` (200 array) and buyer `POST /batches` guard (403) still work.
+  - Cleanup verified: temporary crops, users, sessions, accounts all removed (0 leftovers); pre-existing crop/user counts and names unchanged. The user's dev server on port 3000 was only used for temporary BetterAuth signup/sign-in/token requests and was left running.
+  - `node --check` passed for all new/changed server files.
+- **Limitations / not verified:**
+  - No update, delete, or active-toggle APIs yet; no seed data; no image upload; no public crop listing.
+  - `POST /crops` accepts an optional boolean `isActive`; omitting it creates an active crop (default `true`).
+  - The startup failure branch for `ensureCropIndexes()` was not exercised end-to-end (would need duplicate names or a failing index build); `ensureCropIndexes()` itself was verified in FS02.1.
+  - Duplicate-name matching is case-sensitive (MongoDB default unique index behavior).
+  - No automated test files were added to the repo; tests were run with a temporary script and removed.
+- **Suggested commit message:** `feat(server): add crop create and read APIs with admin authorization`
+- **Recommended next phase:** Admin Crop update/delete/active-toggle APIs (FS02.3), then final Harvest Batch schema/API, using HeroUI modals for the later admin crop UI.
+
+### Phase FS02.3 — Update and Delete Crop APIs (complete)
+
+- **Status:** Complete. Server-only phase: reused the existing crop route/controller/service files to add crop update/delete, make the public crop list active-only, and add an admin-only "all crops" list. No new files, packages, frontend components, database models, seed data, or unrelated code were changed. Existing `POST /crops` and `GET /crops/active` behavior is preserved. HeroUI instruction for future crop UI modals remains in permanent rule #11.
+- **Files modified (server repo `../krishi-haat-server/`):**
+  - `src/modules/crops/crop.route.js` — new route layout (public list, admin all list, preserved active route, admin PATCH/DELETE).
+  - `src/modules/crops/crop.controller.js` — added `editCrop` and `removeCrop`; `listActiveCrops` now also serves the public list.
+  - `src/modules/crops/crop.service.js` — shared field validators (`parseName`, `parseCategory`, `parseImage`, `parseSeason`, `parseDescription`, `parseIsActive`), added `updateCropById` and `deleteCropById`, imports existing `Batch` model for reference checks.
+  - `AGENTS.md`, `PROJECT_REQUIREMENTS.md` — verified progress recorded (including remaining reference-integrity checks for the final Batch implementation).
+- **Endpoints (all routes remain without the `/api` prefix):**
+  - `GET /crops` — **Public** (no token). Returns active crops only (`isActive: true`), sorted by name, raw JSON array with string `_id` and no `__v`. Reuses `getActiveCrops`.
+  - `GET /crops/all` — `verifyToken` + `verifyAdmin`. Returns every crop (active + inactive), sorted by name. This replaces the old admin-only `GET /crops` listing.
+  - `GET /crops/active` — **preserved**: `verifyToken` + `verifyVerifiedOperatorOrAdmin`, returns active crops only.
+  - `POST /crops` — **unchanged**: `verifyToken` + `verifyAdmin`, `201 { message: "Crop created successfully.", crop }`, validations now use the shared helpers.
+  - `PATCH /crops/:id` — `verifyToken` + `verifyAdmin`. Success: `200 { message: "Crop updated successfully.", crop }` with string `_id`, no `__v`, updated fields returned.
+    - Validates ObjectId → `400 "Invalid crop id."`; missing crop → `404 "Crop not found."`.
+    - Only `name`, `category`, `image`, `season`, `description`, `isActive` may be updated. Unknown fields (e.g. `createdAt`, `_id`, `foo`) → `400 "Only name, category, image, season, description, and isActive can be updated."`; empty/non-object body → `400 "Please provide at least one field to update."`
+    - Provided fields use the same validation and trimming as create; `isActive` must be boolean and activates/deactivates the crop.
+    - Duplicate name (trimmed, different crop) → `409 "A crop with this name already exists."` (pre-check + unique-index error `11000` catch). Saving the same crop's own name is allowed.
+    - Does not modify `createdAt`.
+  - `DELETE /crops/:id` — `verifyToken` + `verifyAdmin`. Success: `200 { message: "Crop deleted successfully." }`. Invalid id → `400 "Invalid crop id."`; missing crop → `404 "Crop not found."`; crop used by any batch → `409 "This crop cannot be deleted because one or more batches are using it."` (friendly message, crop kept).
+- **Reference integrity behavior:**
+  - `DELETE /crops/:id` checks `Batch.exists({ $or: [{ cropId: crop._id }, { cropId: crop._id.toString() }, { cropName: crop.name }] })`. It blocks for new-schema batches linked by `cropId` (ObjectId or string) and for legacy batches linked only by `cropName`.
+  - `PATCH /crops/:id` rename: when the name changes, legacy batches without a `cropId` are updated with `Batch.updateMany({ cropName: oldName, cropId: { $exists: false } }, { $set: { cropName: newName } })`, so legacy references follow the rename and delete protection keeps working. Batches with `cropId` keep their `cropId` reference untouched. The current `Batch` model does not yet define `cropId`; Mongoose preserves the raw `cropId` filter (verified via `getFilter()`), and the field is queried directly.
+  - No `Batch` model changes: `batch.model.js` is untouched.
+- **Tests performed (temporary `.tmp-fs023-test.mjs` in server dir, removed afterward; temporary `b_fs023_*` BetterAuth accounts, crops, and batches deleted; test server on port 5059 stopped): 80/80 checks passed.**
+  - Startup with real env on isolated port 5059; server connected, crop unique index available, `/health` OK.
+  - Access rules: public `GET /crops` returns active crops without token; `GET /crops/all` requires admin (no token 401; buyer/verified operator/unverified operator 403; admin 200); preserved `GET /crops/active` still 401 without token, 403 for buyer/unverified operator, 200 for verified operator/admin; `POST /crops` auth and validation regressions pass; `PATCH`/`DELETE` require admin (401 no token, 403 buyer/operators) and unauthorized requests changed nothing.
+  - Id/not-found: invalid ids → 400 `"Invalid crop id."`; unknown valid ObjectId → 404 `"Crop not found."` for both PATCH and DELETE.
+  - PATCH validation: empty body, JSON array body, unknown fields (`foo`, `createdAt`, `_id`, allowed+unknown), bad name/category/image URLs/season/description/`isActive` types all rejected with the expected 400 messages; crop unchanged after all invalid requests.
+  - PATCH success: single-field update trimmed and preserved other fields/`createdAt`/no `__v`; multi-field update including name/category/image/description; duplicate name (exact and with surrounding spaces) → 409 with crop unchanged; same-name save allowed; `isActive: false` hides crop from public `GET /crops` and `/crops/active` while still visible in `/crops/all`; `isActive: true` re-activates it publicly.
+  - Legacy batch reference: created via real `POST /batches` (no `cropId`); DELETE crop → 409 friendly error and crop kept; rename crop → 200 and legacy batch `cropName` updated (other fields/id preserved); delete still blocked after rename; second rename kept batch name in sync.
+  - New-schema reference: batch with `cropId` ObjectId blocks deletion and keeps referencing renamed crop; batch with string `cropId` also blocks deletion.
+  - Unreferenced delete: `DELETE` returns 200 message, crop removed from DB and `/crops/all`; second delete → 404. Final public list had only remaining active crops sorted.
+  - DB-disconnected guard (direct service call in the parent process): `updateCropById`/`deleteCropById` reject with 503 `"Database is not connected yet."`.
+  - Cleanup verified: 5 temp crops (1 deleted in test, 4 cleaned), 3 temp batches (1 legacy via API + 2 direct), 4 users, sessions, and accounts all removed; pre-existing crop/batch/user counts and IDs unchanged. Dev server on port 3000 was only used for temporary BetterAuth signup/sign-in/token calls and left running.
+  - `node --check` passed for all modified crop files.
+- **Limitations / remaining reference-integrity checks for the final Batch implementation:**
+  - `batch.model.js` does not define `cropId` yet — final Batch schema must add it (`ObjectId`, ref `Crop`) and batch creation must set it, require the crop to exist and be active, and copy `cropName`/`category` from the stored crop.
+  - Legacy batches (cropName only) still need a backfill/migration plan; until then dual `cropId` + `cropName` checking remains necessary.
+  - Renaming a crop does not update copied `cropName` on `cropId`-linked batches (their reference is preserved via `cropId`); category changes do not sync batch `category`; decide these snapshot/sync rules during final Batch implementation.
+  - Legacy batch name matching is exact and case-sensitive; legacy batch creation trims `cropName`, so pre-existing documents with untrimmed/odd-cased names may need migration.
+  - Crop update and legacy batch rename sync are sequential without a transaction; if the second step fails unexpectedly, the crop is renamed but legacy batch names are not updated (rare; documented).
+  - Duplicate rename race is handled by the `11000` catch but was not separately concurrency-tested in this phase.
+  - No indexes on `batches.cropId` / `batches.cropName` yet (`autoIndex` is off); consider when finalizing Batch schema.
+  - No automated test files were added to the repo; tests used a temporary script that was removed.
+- **Suggested commit message:** `feat(server): add crop update and delete APIs with batch reference protection`
+- **Recommended next phase:** Final Harvest Batch schema and APIs (cropId reference, active-crop rule, batch creation validation) incorporating the reference-integrity checks recorded above.
+
+### Phase FS02.5 — Admin Manage Crops Page UI (complete)
+
+- **Status:** Complete. Frontend-only phase in `krishi-haat-client`: added the Admin Manage Crops page with a read-only HeroUI Table backed by the existing protected `GET /crops/all` endpoint, loading/error/empty states, and enabled the "Manage Crops" admin sidebar link. No modals, image upload, mutation calls, mocks, new routes beyond `/dashboard/admin/crops`, packages, backend changes, or database changes. The permanent HeroUI modal rule (#11) remains in place for the next crop UI phase.
+- **Files created:**
+  - `src/app/(dashboard)/dashboard/admin/crops/page.tsx` — Server Component with `export const instant = false`, route metadata (`Manage Crops | KrishiHaat` + description), `await requireRole("admin", "/dashboard/admin/crops")` admin guard, and `<AdminCrops />`.
+  - `src/components/dashboard/admin-crops.tsx` — `"use client"` component containing the header, states, table, and real data loading.
+- **Files modified:**
+  - `src/components/dashboard/DashboardSidebar.tsx` — admin "Manage Crops" item now has `href: "/dashboard/admin/crops"`, so it renders as an enabled link (desktop expanded/collapsed and mobile drawer) and uses the existing exact-match active logic (`pathname === href`). Other unimplemented admin items remain disabled placeholders.
+  - `AGENTS.md`, `PROJECT_REQUIREMENTS.md` — verified progress recorded.
+- **Page header:** dark green `rounded-[24px] bg-[#14532d]` card matching the admin overview; lime pill "Admin · Crop management" with `FaSeedling`; heading "Manage Crops"; description "Maintain the master crop list used by harvest batches. Active crops are available to verified operators when they create a batch."; HeroUI `Button` "Add Crop" with `FiPlus` and `isDisabled` (no modal yet), lime-styled with Tailwind utilities; header uses `flex-wrap` so the button stacks below the text on narrow/mobile widths.
+- **Data loading:** `apiFetch<Crop[]>("/crops/all")` (existing helper sends the JWT as `Authorization: Bearer` and refreshes once on 401). Initial load runs in `useEffect` with a `cancelled` flag cleanup; retry/refresh uses `loadCrops()` which resets loading/error and re-fetches. Crop type: `_id`, `name`, `category`, `image`, `season`, optional `description`, `isActive`.
+- **States:**
+  - **Loading:** white rounded card with HeroUI `Spinner` (`size="lg" color="current"`, green text color) and "Loading crops..." inside a `role="status"` `aria-live="polite"` container.
+  - **Error:** HeroUI `Alert status="danger"` with `Alert.Indicator`, title "Could not load crops", description showing the API/network error message, and an enabled HeroUI "Try Again" outline button (`FiRefreshCw`) that calls `loadCrops()`.
+  - **Empty:** dashed green empty card with `FaSeedling` icon, heading "No crops yet", explanatory text ("No crops have been added yet. Once crops are created, they will appear in this table."), and an enabled "Refresh list" outline button.
+- **Crops table:** HeroUI `Table variant="secondary"` in a white rounded card; `Table.ScrollContainer` (horizontal scroll inside the card) wrapping `Table.Content className="min-w-[860px]"` with `aria-label="Crops list"`. Columns: **Image**, **Name** (row header), **Category**, **Season**, **Status**, **Actions**; header cells styled with light green background. Each row shows:
+  - 56px rounded thumbnail (`<img loading="lazy">` with `alt={crop.name}`) — uses `<img>` with a documented `eslint-disable-next-line @next/next/no-img-element` because crop images can be any admin-entered URL and `next/image` remote host patterns are not configured;
+  - bold name + optional 2-line muted description;
+  - category and season text from real data;
+  - status HeroUI `Chip` (`variant="soft"`): `color="success"` "Active" or `color="default"` "Inactive";
+  - three disabled icon-only HeroUI `Button`s (all `isDisabled`), each with an SVG icon from React Icons and an `aria-label` that includes the crop name: Edit (`FiEdit2`, `aria-label="Edit <name>"`), Activate/Deactivate (`FiPower`, amber styling when active with `aria-label="Deactivate <name>"`, green styling when inactive with `aria-label="Activate <name>"`), Delete (`FiTrash2` red styling, `aria-label="Delete <name>"`). HeroUI v3 Button TypeScript props do not include `title`, so no native `title` attributes are used.
+- **Sidebar/navigation behavior:** the "Manage Crops" admin link is active (`aria-current="page"`, `data-active`, highlighted) only on `/dashboard/admin/crops`; "Overview" is inactive there and "Manage Crops" stays an enabled link on `/dashboard/admin`. Clicking the link in the desktop sidebar or mobile drawer navigates to the page; selecting it in the mobile drawer closes the Sheet.
+- **Responsive:** no horizontal page overflow at 1280, 1024, 768, 390, or 320 px. At 1280 px the desktop sidebar is visible (256px) and the table fits without internal scrolling. At 768 px (desktop sidebar still visible) and at 390/320 px the table scrolls horizontally inside its card while the header, description, Add Crop button, and top bar fit the viewport. At 390 px the desktop sidebar is hidden and the top-bar trigger opens the drawer with the enabled Manage Crops link.
+- **Testing performed:**
+  - Targeted ESLint on the new/modified files: 0 errors/warnings. Full-project `npx eslint`: 0 errors, 1 pre-existing warning in `src/components/home/hero.tsx` (unused eslint-disable directive).
+  - `npx tsc --noEmit`: passed. `npm run build`: passed; route list now includes `ƒ /dashboard/admin/crops` (no route renamed; all previous routes remain).
+  - Temporary browser verification script (`.tmp-fs025-test.mjs`, removed afterward) ran against the production build (`next start` on isolated port 3100), the running backend on port 5000, and real MongoDB: **57/57 checks passed**.
+    - Used temporary `b_fs025_*` admin/buyer/verified-operator accounts (DB roles changed after JWT issuance, so tokens kept stale `role: "user"` claims — proving fresh DB role lookup), and 3 temporary crops created via the backend (`POST /crops`).
+    - Verified: logged-out `/dashboard/admin/crops` → `307 /login?redirect=/dashboard/admin/crops`; buyer → `/dashboard/user` and operator → `/dashboard/operator` redirects with no Manage Crops link in their sidebars; admin page title/header/description and disabled Add Crop button; initial load requests real `GET /crops/all` with Bearer auth and shows the Spinner + "Loading crops..." state; real empty state (no crops yet) with Refresh list and no table; after creating real crops via the backend (2 active, 1 inactive), Refresh list renders the HeroUI table with 6 headers, sorted rows, real images/alts/names/descriptions/categories/seasons, Active/Inactive Chips (`chip--success`/`chip--default` + `chip--soft`), and 3 disabled icon buttons per row with correct labels/colors; failed request reload shows danger Alert "Could not load crops" + message and enabled "Try Again" (no table), and Try Again recovers the table; admin sidebar exact link order, enabled Manage Crops link, active states for Overview ↔ Manage Crops navigation; responsive checks at 1280/1024/768/390/320; mobile drawer opens with the enabled Manage Crops link, navigates, closes, and loads the table; after deleting temp crops the empty state returns; no unexpected browser console/runtime errors.
+    - Note: because the running backend's `CLIENT_URL` allows `http://localhost:3000` and the isolated production test ran on `http://localhost:3100`, the headless Edge verification launched with `--disable-web-security` + `--remote-allow-origins=*` so cross-origin test requests from port 3100 reached the backend. No CORS/backend configuration was changed; on the normal port-3000 origin requests are allowed.
+    - Cleanup verified: temporary users, sessions, accounts, and crops all removed; pre-existing crops/batches/users unchanged.
+  - Screenshots reviewed at 1280px and 390px (desktop table with Active/Inactive chips and disabled actions; mobile header + internally scrolling table).
+- **Limitations / intentionally not implemented:**
+  - Add Crop, Edit, Activate/Deactivate, and Delete are disabled UI placeholders — no HeroUI modals, mutation requests, toasts, or confirmation dialogs are wired yet (the crop update/delete/toggle APIs already exist from FS02.3).
+  - No crop image upload; images remain validated URLs.
+  - No search, filter, sort, or pagination on the crops table.
+  - On mobile/tablet the 6-column table requires horizontal scrolling inside its card.
+  - Uses a centered spinner (not skeleton) for loading.
+  - Manage Crops is now enabled in the admin sidebar; Manage Users, All Batches, Transactions, and My Profile remain disabled placeholders.
+- **Suggested commit message:** `feat(dashboard): add admin manage crops list page`
+- **Recommended next phase:** Admin crop Add/Edit HeroUI Modal and Activate/Deactivate/Delete confirmation dialogs wired to the existing crop APIs (permanent rule #11), then final Harvest Batch schema and APIs.
