@@ -437,3 +437,108 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - **Not performed:** no real batch POST sent to the Express backend (backend not started); no pixel-diff regression.
 - **Suggested commit message:** `feat(dashboard): add basic shared desktop sidebar`
 - **Recommended next phase:** mobile dashboard navigation/drawer, dashboard top bar, then role-specific sidebar navigation and remaining dashboard pages.
+
+### Phase F04.4 — Role-Based Sidebar Navigation (complete)
+
+- **Status:** Complete. Updated the shared `DashboardSidebar` to render role-specific navigation from the trusted server user. No missing pages/routes created, no route renames, no separate sidebars per role, no top bar/mobile drawer/collapse trigger, no auth/backend changes, no new dependencies, and no redesign.
+- **Files modified:** `src/components/dashboard/DashboardSidebar.tsx`, `src/app/(dashboard)/dashboard/layout.tsx`, `AGENTS.md`.
+- **Typed props & trusted role source:**
+  - `DashboardSidebar` exports `DashboardRole = "user" | "operator" | "admin"` and accepts `{ role: DashboardRole; isVerified?: boolean }`.
+  - The dashboard layout remains a Server Component; it now captures `const session = await requireUser("/dashboard")`, derives the typed `role` from `session.user.role` (fresh MongoDB user loaded by `getCurrentUser`), and passes `role` plus `Boolean(session.user.isVerified)` to `DashboardSidebar`.
+  - No `localStorage`, `useJwtUser`, or client-decoded JWT is used for role navigation.
+- **Role navigation (exact labels/order):**
+  - **User:** Overview → `/dashboard/user` (enabled); My Orders (disabled, no page); Payment History (disabled, no page); My Profile (disabled, no page); Back to Home → `/`.
+  - **Operator:** Overview → `/dashboard/operator` (enabled); Add Batch → existing `/dashboard/operator/batches/new` (enabled only for verified operators); My Batches (disabled, no page); My Profile (disabled); Back to Home → `/`.
+  - **Admin:** Overview → `/dashboard/admin` (enabled); Manage Crops, Manage Users, All Batches, Transactions (all disabled, no pages); My Profile (disabled); Back to Home → `/`.
+  - Missing pages are items without `href` and render as native disabled `SidebarMenuButton`s (no link); `requiresVerification` marks Add Batch, which is disabled when an operator is unverified. Existing direct-route lock and banner remain unchanged.
+- **Active styling:** uses `usePathname()` with exact matching (`pathname === href`) instead of `startsWith`, so Overview is active only on the role overview URL and Add Batch is active only on `/dashboard/operator/batches/new` (Overview becomes inactive there). Active state keeps the existing `data-active` green highlight.
+- **Icons (React Icons):** `FaLeaf` (brand), `FiGrid` (Overview), `FiShoppingBag` (My Orders), `FiCreditCard` (Payment History), `FiPlus` (Add Batch), `FiPackage` (My Batches), `FaSeedling` (Manage Crops), `FiUsers` (Manage Users), `FiLayers` (All Batches), `FiDollarSign` (Transactions), `FiUser` (My Profile), `FiArrowLeft` (Back to Home).
+- **Testing:**
+  - Temporary accounts `b_f044_*`: user, unverified operator, verified operator, admin. All JWTs were fetched before DB role updates and deliberately carried stale `role: "user"` claims, proving the sidebar used the fresh server DB user.
+  - Headless Edge production checks: **89/89 passed on two consecutive runs** — exact nav labels and order per role; option/route hrefs; disabled items are native disabled buttons with faded styling and no navigation; unauthorized role items absent; Overview active background and inactive transparent background; verified operator clicking Add Batch opens the existing form and moves active styling to Add Batch only, then Overview restores it; unverified operator sees disabled Add Batch and locked direct Add Batch page; operator verification banner/verified badge intact; admin pending operators section intact; wrong-role redirects and logged-out redirect intact; Back to Home returns to public home with Navbar/Footer and hidden sidebar; mobile 390px sidebar hidden/no drawer/no overflow; no unexpected browser console/runtime errors.
+  - Visual screenshots reviewed for user, admin, and verified operator sidebars.
+  - `npx eslint` (full project): 0 errors, 1 pre-existing warning in `src/components/home/hero.tsx`.
+  - `npx tsc --noEmit`: passed.
+  - `npm run build`: passed; route list unchanged (no new pages).
+  - Temporary users/sessions/accounts removed, production server stopped.
+- **Not performed:** no real Add Batch POST / backend server run; no pixel-diff regression.
+- **Suggested commit message:** `feat(dashboard): add role-based sidebar navigation`
+- **Recommended next phase:** dashboard top bar and mobile drawer, then implement missing dashboard pages and enable each nav item as its page is added.
+
+### Phase F04.5 — Dashboard Top Bar (complete)
+
+- **Status:** Complete. Added a shared dashboard top bar using HeroUI (`Avatar`, controlled `Popover`, `toast`) and React Icons. No sidebar collapse trigger, mobile drawer, profile page, sidebar navigation change, route rename, auth/backend logic change, existing page redesign, or new dependency.
+- **Files created:** `src/components/dashboard/DashboardTopbar.tsx`.
+- **Files modified:** `src/app/(dashboard)/dashboard/layout.tsx`, `AGENTS.md`. `package.json` and `package-lock.json` unchanged; no dependency installation.
+- **Typed props & minimal server data:**
+  - `DashboardTopbar` is a Client Component accepting `{ name?: string | null; image?: string | null; role: DashboardRole }`.
+  - The Server Component layout passes only `session.user.name`, `session.user.image`, and the already-derived trusted `role` from `requireUser("/dashboard")`; no email, phone, district, farm, or full user object is sent to the client component.
+  - Role labels come from the server-derived `role` prop, not `localStorage` or a decoded JWT.
+- **Left side:** `Dashboard` heading and a green pill reading `User Panel`, `Operator Panel`, or `Admin Panel` per role.
+- **Right side:**
+  - HeroUI `Avatar` with `Avatar.Image` when the user has an image and an `Avatar.Fallback` showing up to two initials from the name (or `FiUser` if no name) on a green background.
+  - Shows the real authenticated user's name (fallback `KrishiHaat user`) and short role (`User`, `Operator`, `Admin`) plus a chevron that rotates while open.
+  - Trigger opens a controlled HeroUI `Popover` (`placement="bottom end"`, `offset={8}`) with a profile header (avatar, name, full role panel label) and options: **My Profile** (native disabled button, no link), **Back to Home** (Next `Link` to `/`, closes menu), **Logout**.
+- **Logout behavior:**
+  - Reuses the existing sequence: `authClient.signOut()` → check returned `error` → `clearJwtTokenCookie()` → close menu → `toast.success("Logged out successfully.")` → `router.push("/")` and `router.refresh()`.
+  - While pending, the Logout button shows `FiLoader` with `Logging out...` and is disabled.
+  - Returned error or thrown failure resets pending state, shows `toast.danger("Could not log out. Please try again.")`, keeps the user on the dashboard, and leaves the JWT cookie/session untouched.
+- **Icons (React Icons):** `FiUser`, `FiChevronDown`, `FiArrowLeft`, `FiLogOut`, `FiLoader`.
+- **Layout & styling:** `DashboardTopbar` renders inside `SidebarInset` above the existing page content wrapper (existing `px-4 py-8 sm:px-6 lg:px-8` content padding preserved). It is a sticky `<header>` (`top-0 z-30`, cream `#f7f3e8/95` with backdrop blur, bottom green border, `min-h-16`) matching the green/cream theme. Trigger caps width on mobile with name truncation; popover uses `w-64 max-w-[calc(100vw-2rem)]`.
+- **Responsive:** Full-width on mobile (no sidebar); begins beside the sidebar at `md+` (768px+). Name, role, role panel label, and avatar remain visible at 320px and 390px with no horizontal overflow.
+- **Testing:**
+  - Temporary `b_f045_*` user/operator/admin accounts were created, logged in while still `role: "user"` (all JWTs deliberately carried stale `role: "user"` claims), then their DB roles were set to user/operator/admin. Admin had `image: "/hero-image.png"`; other accounts tested fallback initials.
+  - Production build test server ran on port 3100 with `BETTER_AUTH_URL=http://localhost:3100` so browser sign-out passed BetterAuth origin checks (env-only, no code change).
+  - Headless Edge checks: **99/99 passed** — exact left heading and role panel label per role; real name and role; admin image avatar plus initial fallbacks (`TU`/`TO`); sticky compact top bar beside sidebar; popover opens, closes on outside pointer click, fits desktop/tablet/mobile viewports; My Profile disabled with no link; Back to Home href `/` and navigation to public home with Navbar/Footer and no dashboard chrome; sidebar role navigation unchanged; 1280/768/390/320 widths without horizontal overflow; blocked sign-out request shows danger toast, keeps user on dashboard and keeps JWT; unblocked logout shows success toast, clears `krishi_jwt`, lands on `/` with public Navbar/Footer, and revisiting `/dashboard/user` redirects to `/login?redirect=...`; public `/about` and logged-out dashboard redirects unchanged; no unexpected browser console/runtime errors.
+  - Visual screenshots reviewed for user/admin popovers and 390px/320px mobile menus.
+  - `npx eslint` (full project): 0 errors, 1 pre-existing warning in `src/components/home/hero.tsx`.
+  - `npx tsc --noEmit`: passed.
+  - `npm run build`: passed; route list unchanged (no new pages).
+  - Temporary users/sessions/accounts removed (3 users, 9 sessions, 3 accounts), production server stopped; pre-existing dev/backend processes left untouched.
+- **Not performed:** no real backend API calls from the top bar (profile page and further actions do not exist yet); no pixel-diff regression; sidebar collapse trigger/mobile drawer not implemented.
+- **Suggested commit message:** `feat(dashboard): add dashboard top bar with profile menu and logout`
+- **Recommended next phase:** mobile dashboard navigation/drawer and sidebar collapse trigger, then implement missing dashboard pages and enable each nav item as its page is added.
+
+### Phase F04.6 — Sidebar Collapse Trigger and Mobile Drawer (complete)
+
+- **Status:** Complete. Added the existing shadcn `SidebarTrigger` to the dashboard top bar, enabled desktop icon-only collapse and expand, and enabled the built-in shadcn mobile `Sheet` drawer. No separate mobile sidebar component, new pages/routes, sidebar role navigation changes, dashboard redesign, auth/backend logic changes, logout flow changes, or dependency installs. `package.json` and `package-lock.json` unchanged.
+- **Files modified:** `src/components/dashboard/DashboardSidebar.tsx`, `src/components/dashboard/DashboardTopbar.tsx`, `src/components/ui/sidebar.tsx`, `AGENTS.md`. The dashboard layout was unchanged in this phase; it still passes the trusted server `role` and `isVerified` from `requireUser("/dashboard")` to `DashboardSidebar` and `DashboardTopbar`.
+- **Desktop collapse/expand:**
+  - `DashboardSidebar` renders the existing shadcn `Sidebar` with `collapsible="icon"` and reads `isMobile`, `setOpenMobile`, and `state` from `useSidebar()`.
+  - At `md+` (768px+), sidebar is `16rem` (256px) expanded and `3rem` (48px) collapsed. Content/top bar inset and sidebar gap match (`256px` / `48px`); sticky top bar starts beside the sidebar.
+  - `DashboardTopbar` now renders `SidebarTrigger` left of the `Dashboard` heading and panel pill, styled `size-9 shrink-0 rounded-xl border border-green-900/10 bg-white text-green-800 shadow-sm hover:bg-green-50 hover:text-green-900`. Its generated accessible name remains `Toggle Sidebar`.
+  - Toggle works by mouse click and keyboard (`Enter`/`Space` when focused, plus generated `Ctrl+B`; macOS uses `Cmd+B` via the existing generated handler). The generated provider writes the `sidebar_state` cookie.
+  - Collapsed rail shows only icons: brand logo stays visible, brand text becomes `sr-only`, and the Navigation group label is hidden. Enabled/disabled nav items keep `sr-only` labels and visible icons. The brand still has `aria-label="KrishiHaat home"` and `title`.
+  - All nav items keep role-based labels, order, icon-only rail sizing, active background, `data-active`, and `aria-current="page"` (exact `pathname === href` match). Collapsing preserves navigation: clicking Add Batch as a verified operator navigates and remains collapsed.
+- **Collapsed tooltips:**
+  - Enabled nav links keep the shadcn `SidebarMenuButton` built-in `tooltip={item.label}` (shown on hover and keyboard focus while collapsed; suppressed when expanded and in mobile drawer).
+  - Disabled items keep the same look/tooltips with a workaround because Base UI `TooltipTrigger` consumes the `disabled` prop and drops the native `disabled` attribute: each disabled button is wrapped in local `Tooltip` + `TooltipTrigger render={<span className="block w-full" />}` + `TooltipContent hidden={state !== "collapsed" || isMobile}`. They render as native `<button disabled>` (no `href`, faded, skipped in tab order) and still show their label tooltip on hover when collapsed on desktop.
+- **Narrow mobile top-bar fix (320px):**
+  - HeroUI `Popover.Trigger` renders a wrapper `div.popover__trigger` around the profile button. At 320px the wrapper would not shrink, so the profile trigger overflowed and widened the mobile layout viewport.
+  - Fixed by adding `className="min-w-0"` to `Popover.Trigger` and `w-full` to the profile button (keeping `max-w-[12rem] min-w-0` and truncating name/role spans). At 320px the button now shrinks beside the trigger + heading (right edge 304px inside the 16px padding) and document `scrollWidth` stays 320px. Logout/profile behavior is otherwise unchanged.
+- **Mobile drawer (below 768px):**
+  - Uses the shadcn `Sidebar` built-in `Sheet` mobile rendering; the same `DashboardSidebar` renders role navigation in mobile mode. `handleNavClick` calls `setOpenMobile(false)` only on enabled links, so selecting any enabled link (including the current route link) closes the drawer; disabled items do nothing and keep it open.
+  - Drawer width fix in generated `src/components/ui/sidebar.tsx`: `w-(--sidebar-width)` → `w-(--sidebar-width)!` on the mobile Sheet sidebar. The Sheet default `data-[side=left]:w-3/4` was overriding the CSS variable (293px at 390px); drawer is now `18rem`/288px at 320, 390, and 767px viewports. Full-height at 320/390/767, left-anchored, overlay covers the layout viewport, background scroll locks while open.
+  - Closing works with Escape, outside/backdrop click, and enabled-link selection. Focus moves into the dialog on open; Escape closes and restores focus to the trigger. Trigger opens via mouse click or keyboard `Enter`/`Space` focus.
+  - No tooltips open inside the mobile drawer. Role-based disabled items, unverified-operator gating (pending banner, disabled Add Batch, locked `/dashboard/operator/batches/new`), admin content, and active navigation styling remain unchanged.
+- **Testing:**
+  - Temporary `b_f046_*` accounts: user, verified operator, unverified operator, and admin, all with JWT `role` claims deliberately issued as stale `"user"` before DB role updates. Backend on port 5000 was offline; admin page's existing fetch-error toast was allowed to clear before top-bar interaction, and only expected offline-backend console/network messages were ignored.
+  - **Headless Edge CDP production checks: 241/241 passed** on the final build:
+    - Desktop 1280 role matrix for all 4 roles: redirect, sticky top bar, heading/panel pill, trigger placement/size/label, 256px expanded sidebar and aligned inset/topbar, no overflow, brand/Navigation label, exact role nav labels/order/hrefs/disabled states/active styling/icons, no tooltips expanded, profile menu opens/outside click closes.
+    - Desktop collapse: trigger click → 48px icon rail, aligned content/topbar, no overflow, brand text + Navigation label hidden, all labels `sr-only`, icons visible, native disabled states and active styling kept, `sidebar_state=false` cookie; hover tooltip on enabled Overview and disabled My Batches inside viewport, tooltips hide on mouse leave; Shift+Tab from trigger reaches Back to Home → Add Batch → Overview → brand (disabled items skipped) with focus tooltips and no overflow; Enter on Add Batch navigates to `/dashboard/operator/batches/new`, stays collapsed, updates active state; Enter on Overview returns and reactivates Overview. Trigger Enter/Space/click and `Ctrl+B` toggle collapse/expand with labels restored and no overflow.
+    - Desktop 1024 admin: expanded 256px, collapse to 48px no overflow, expand again. Desktop 768 boundary: uses desktop sidebar (no mobile sheet), collapses 48px and expands 256px.
+    - Mobile 390 role matrix for all 4 roles: `/dashboard` redirect, top bar only with trigger left of heading, no desktop sidebar, closed drawer has no nav items; trigger opens Sheet dialog with 288×844 drawer + viewport overlay, scroll lock, focus inside drawer, brand/Navigation label, exact role nav labels/disabled/hrefs/active/icons all inside sheet; no tooltips in drawer; Escape closes and restores usable page.
+    - Mobile 390 behaviors: outside click closes; keyboard Enter opens, focus enters drawer, Escape closes and restores focus to trigger; verified operator Add Batch navigates and closes drawer, same-route Overview closes drawer; unverified operator shows pending verification content, disabled Add Batch click does not navigate and keeps drawer open, direct Add Batch route stays locked; admin Back to Home leaves dashboard chrome and returns public Navbar/Footer.
+    - Mobile 320: top bar/trigger/profile trigger fit without overflow (after popover wrapper fix); drawer 288×720 inside 320, labels visible, overlay covers viewport, outside click closes. Mobile 767 boundary: no desktop sidebar, drawer 288×900 (not 75%), overlay covers, selecting Overview closes.
+    - Cross-cutting: all temp JWT claims still `"user"` (fresh server DB drove roles); logged-out `/dashboard/user` redirects to login with redirect query; public `/about` still has Navbar/Footer, no top bar, no overflow; no unexpected browser console/runtime errors.
+  - Visual screenshots reviewed: 1280 operator expanded/collapsed, enabled/disabled/focus tooltips; 1024 admin collapsed; 768 desktop; 390 user/unverified/admin drawers; 320 topbar and user drawer; 767 user drawer.
+  - Final validation: full-project `npx eslint` → 0 errors, 1 pre-existing warning in `src/components/home/hero.tsx`; `npx tsc --noEmit` → passed; `npm run build` → passed with route list unchanged.
+  - Cleanup: all 4 temporary `b_f046_*` users, 4 sessions, and 4 accounts removed from MongoDB (0 leftovers); production preview on port 3100 stopped; existing dev server on port 3000 and backend files/processes untouched.
+- **Limitations / not performed:**
+  - Missing dashboard pages remain unimplemented and their sidebar entries remain disabled; no new pages were added.
+  - No real backend/batch POST was exercised; the admin pending-operators page's existing offline fetch-error toast can briefly overlap the top bar on mobile while the Express server is unavailable (pre-existing behavior, unchanged).
+  - Profile menu open/outside-close was regression-checked; logout flow was not modified or re-run in this phase.
+  - Desktop collapse state cookie was observed; cross-reload persistence was not separately asserted. Keyboard shortcut tested on Windows (`Ctrl+B`).
+  - No pixel-diff regression.
+- **Suggested commit message:** `feat(dashboard): add sidebar collapse trigger and mobile drawer`
+- **Recommended next phase:** implement the missing dashboard pages (starting with profile or admin crop/user management) and enable each sidebar item as its page is added.
