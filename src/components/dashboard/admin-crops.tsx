@@ -11,6 +11,7 @@ import {
   FiTrash2,
 } from "react-icons/fi";
 import { apiFetch } from "@/lib/api";
+import AddCropModal from "@/components/dashboard/add-crop-modal";
 
 type Crop = {
   _id: string;
@@ -35,6 +36,7 @@ export default function AdminCrops() {
   const [crops, setCrops] = useState<Crop[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
 
   async function loadCrops() {
     setLoading(true);
@@ -91,7 +93,7 @@ export default function AdminCrops() {
 
         <Button
           type="button"
-          isDisabled
+          onClick={() => setIsAddModalOpen(true)}
           className="h-11 rounded-xl bg-lime-300 px-5 text-sm font-semibold text-green-950 hover:bg-lime-200"
         >
           <FiPlus aria-hidden />
@@ -276,6 +278,12 @@ export default function AdminCrops() {
           </Table>
         </div>
       )}
+
+      <AddCropModal
+        isOpen={isAddModalOpen}
+        onOpenChange={setIsAddModalOpen}
+        onCreated={loadCrops}
+      />
     </div>
   );
 }

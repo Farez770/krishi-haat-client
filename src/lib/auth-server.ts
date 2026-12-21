@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { io } from "next/cache";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { ObjectId } from "mongodb";
 import { db } from "@/lib/auth";
@@ -47,6 +48,10 @@ export async function getCurrentUser(): Promise<AppUser | null> {
   if (!token) return null;
 
   try {
+    // jwtVerify checks the token expiry against the current time. Wait for a
+    // real request so this never runs during prerendering (Cache Components).
+    await io();
+
     const { payload } = await jwtVerify(token, JWKS, {
       issuer: authBaseURL,
       audience: authBaseURL,
