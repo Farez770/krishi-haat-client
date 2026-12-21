@@ -1,5 +1,5 @@
-import { FiShield, FiUsers } from "react-icons/fi";
-import PendingOperators from "@/components/dashboard/pending-operators";
+import Link from "next/link";
+import { FiArrowRight, FiShield, FiUsers } from "react-icons/fi";
 import { requireRole } from "@/lib/auth-server";
 
 export const instant = false;
@@ -15,11 +15,10 @@ export default async function AdminDashboardPage() {
           Admin dashboard
         </p>
         <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
-          Operator verification
+          Platform overview
         </h1>
         <p className="mt-2 max-w-xl text-sm leading-6 text-lime-50/85">
-          Review new farmer operator accounts. Verified operators can create
-          harvest batches.
+          Manage crops, users, and operator verification from the admin panel.
         </p>
       </div>
 
@@ -27,16 +26,21 @@ export default async function AdminDashboardPage() {
         <div className="flex items-center gap-2">
           <FiUsers className="size-5 text-green-700" />
           <h2 className="text-lg font-semibold text-green-950">
-            Operators waiting for verification
+            Operator verification
           </h2>
         </div>
-        <p className="mt-1 text-sm text-gray-500">
-          Approve an operator after checking their farm details.
+        <p className="mt-1 max-w-xl text-sm text-gray-500">
+          Operator verification has moved to Manage Users. Verify or unverify an
+          operator from their row in the users table.
         </p>
 
-        <div className="mt-5">
-          <PendingOperators />
-        </div>
+        <Link
+          href="/dashboard/admin/users"
+          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-green-800 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-green-900"
+        >
+          Open Manage Users
+          <FiArrowRight className="size-4" aria-hidden />
+        </Link>
       </div>
     </div>
   );
