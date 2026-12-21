@@ -951,3 +951,29 @@ These instructions apply to the KrishiHaat project only, until the project is co
   - No automated test files committed; no pixel-diff regression; test upload created a tiny temporary ImgBB image.
 - **Suggested commit message:** `feat(dashboard): wire crop delete confirmation modal`
 - **Recommended next phase:** final Harvest Batch schema and APIs (cropId reference, active-crop rule, validation) or the next admin dashboard feature.
+
+### Phase FS02.9 — Final Admin Crop Management Review (complete)
+
+- **Status:** Review complete. No application code modified, no packages installed, no new files created. Reviewed all crop feature files in `krishi-haat-client` and `krishi-haat-server` against `PROJECT_REQUIREMENTS.md`; reused the existing FS02.1–FS02.7.3 test reports (47/47 + 60/60 + 80/80 + 57/57 + 43/43 + 44/44 + 46/46 + 37/37 + 33/33 checks) without repeating extensive testing. Only shared documentation updated (`AGENTS.md`, `PROJECT_REQUIREMENTS.md`).
+- **Verified complete (against assignment requirements):**
+  - **Crop model & CRUD APIs:** `src/modules/crops/crop.model.js` (`crops` collection, exact six categories, unique `name` index created safely by `ensureCropIndexes()` before listening), plus route/controller/service for `POST /crops`, `GET /crops` (public active list), `GET /crops/all` (admin all), `PATCH /crops/:id` (validated partial updates + `isActive`), `DELETE /crops/:id` (in-use guard). `cropSchema` is exported but unused elsewhere (minor unnecessary export, harmless).
+  - **Admin authorization & public listing:** Express routes use `verifyToken` + `verifyAdmin` (fresh DB user lookup, verified in FS02.2/FS02.3); client page uses `requireRole("admin", "/dashboard/admin/crops")`; public `GET /crops` returns only active crops sorted by name.
+  - **HeroUI modals:** Add Crop (separate `add-crop-modal.tsx`), Edit Crop (separate `edit-crop-modal.tsx`), and one reusable `CropStatusModal` + `CropDeleteModal` inside `admin-crops.tsx`. All use HeroUI v3 Modal with blur backdrop, inline validation, loading labels, duplicate-submit refs, blocked dismissal while saving, success/danger toasts, table refresh on success, and values preserved on failure (verified in FS02.6.1–FS02.7.3).
+  - **ImgBB upload & API integration:** `src/lib/upload-image.ts` (client validation JPG/PNG/WebP, non-empty, ≤5 MB + upload helper) → admin-authenticated Next route `POST /api/uploads/image` (`IMGBB_API_KEY` server-only, verified absent from `.next/static`), then `POST /crops`; Edit uploads only when a replacement image is selected and omits `image` otherwise.
+  - **Used crop deletion protection:** server blocks `DELETE /crops/:id` with `409 "This crop cannot be deleted because one or more batches are using it."` when a batch references the crop by `cropId` (ObjectId or string) or legacy `cropName`; UI shows the exact message as a danger toast and keeps the modal open (verified with a real batch in FS02.7.3).
+  - **States & responsiveness:** loading spinner, friendly error Alert + Try Again, empty state, real data table, Active/Inactive chips; internally scrolling table on narrow screens; no horizontal overflow verified at 1280/1024/768/390/320 px and modals verified at desktop/tablet/mobile.
+  - **Docs sync:** stale checklist items corrected in `PROJECT_REQUIREMENTS.md` (crop image upload endpoint now exists; workflow step 2 complete; section 14.2 table marked complete).
+- **Bugs found:** none blocking. Minor code observations:
+  - `cropSchema` exported from `crop.model.js` is not imported anywhere (unnecessary export).
+  - `CropStatusModal` and `CropDeleteModal` duplicate some layout/guarding code (~2 local components); acceptable for simplicity, could be shared later if more confirm modals are added.
+  - Legacy batch matching for deletion protection/rename sync is exact and case-sensitive; odd-cased/whitespace legacy batch `cropName` values could bypass name-based matching until backfilled.
+- **Remaining limitations:** ImgBB images are not deleted when a crop is deleted or replaced (orphans remain; retrying after a failed PATCH re-uploads the replacement); server validates image MIME/size, not magic bytes; Edit/Status/Delete modals were verified at 390 px (Add Crop also at 320 px) — other modals not separately tested at 320 px; no crop seed data yet (global seed phase); no search/pagination on the crops table; no automated test files committed.
+- **Pending Batch reference-integrity checks (re-confirmed; still open for the final Batch phase):**
+  - Add `cropId` (ObjectId ref `crops`) to `batch.model.js` (delete/rename currently query the raw `cropId` field).
+  - On batch creation, load the crop by `cropId`, reject missing/inactive crops, and copy `cropName`/`category` from the stored crop (enforces the active-crop business rule; client values must not be trusted).
+  - Always set `cropId` on new batches; backfill/migrate legacy `cropName`-only batches.
+  - Decide rename/category sync rules for `cropId`-linked batches (currently only legacy batches without `cropId` follow a rename).
+  - Consider indexes on `batches.cropId` and `batches.cropName` (`autoIndex` is off globally).
+  - Make crop rename + legacy batch `cropName` sync atomic (currently sequential, no transaction).
+- **Suggested commit message:** `docs: record final admin crop management review and pending batch reference checks`
+- **Recommended next phase:** final Harvest Batch schema and APIs, resolving the pending reference-integrity checks above.
