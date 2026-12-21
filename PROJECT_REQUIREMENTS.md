@@ -29,7 +29,7 @@ working checklist, not a marketing document.
 | `[ ]` | Not started |
 | `[!]` | Deviation or decision needed (current implementation does not match the requirement) |
 
-**Last status review:** 2026-12-21 (updated after Phase FS02.9 final Admin Crop Management review — all crop model/API/UI requirements verified complete from existing test reports; pending Batch reference-integrity checks re-confirmed).
+**Last status review:** 2026-12-21 (updated after Phase FS03.4 verification — `/dashboard/admin/users` page and read-only Manage Users HeroUI table built from real `GET /admin/users` data with loading/error/empty states; Verify/Unverify buttons are disabled placeholders; role filter and verification modals remain pending).
 Statuses must be re-verified before being changed.
 
 ---
@@ -75,7 +75,7 @@ These are hard requirements. Missing any of them can cost all marks.
 > `session`, `account`, `verification` (and `jwks`) collections are **not** counted in the 5.
 > Each of the 5 must have a Mongoose model inside its own feature module.
 
-## 3.1 `users` — `[~]` (fields exist, module has model only)
+## 3.1 `users` — `[~]` (model + admin list/verify/unverify APIs + Manage Users table UI; profile update and role filter/modals pending)
 
 | Field | Type | Requirement | Status |
 |---|---|---|---|
@@ -90,6 +90,7 @@ These are hard requirements. Missing any of them can cost all marks.
 | `createdAt` | Date | creation time | `[x]` |
 
 - `[x]` Model file: `krishi-haat-server/src/modules/users/user.model.js` (collection `user`, `versionKey: false`, `autoIndex: false`)
+- `[~]` Backend user-management APIs: `GET /admin/users` (FS03.2, 58/58 checks) — admin-only; all users sorted newest `createdAt`; optional `?role=user|operator|admin` (`400` for invalid filters); safe fields only; legacy missing role → `user` and missing `isVerified` → `false` including role filtering; returns `[]` when none match. `PATCH /admin/users/:id/verify` and `PATCH /admin/users/:id/unverify` (FS03.3, 55/55 checks) — admin-only via one shared helper; operator accounts only (`400` invalid id, `404` missing/non-operator); updates only `isVerified`; repeated calls idempotent; safe 10-field response (`{ message, operator }`). Existing `GET /admin/operators/pending` and `PATCH /admin/operators/:id/verify` (full-document response) preserved for frontend compatibility. Manage Users page UI table/states done in FS03.4 (51/51 checks); still missing: role filter UI and Verify/Unverify modal actions (buttons are disabled placeholders). BetterAuth hooks block client-side role/isVerified changes; `user` documents hold no password hashes
 - `[!]` No profile-update endpoint yet (needed by `/dashboard/profile`)
 - `[!]` No user profile image-upload flow yet (a server-side crop image upload route via ImgBB was added in FS02.6.2: `POST /api/uploads/image`, admin-only)
 
@@ -288,7 +289,7 @@ Required final fields:
 | Batch Orders | `/dashboard/operator/my-batches/[id]` | Operator | `[ ]` |
 | Admin Dashboard | `/dashboard/admin` | Admin | `[~]` operator verification only, no analytics |
 | Manage Crops | `/dashboard/admin/crops` | Admin | `[x]` list UI with real data + states (FS02.5); Add Crop modal wired to ImgBB upload + `POST /crops` with refresh (FS02.6.2); Edit Crop modal wired to `PATCH /crops/:id` with optional image replacement + refresh (FS02.7.1); Activate/Deactivate wired through a reusable HeroUI confirmation modal with toasts + refresh (FS02.7.2); Delete wired through a HeroUI confirmation modal with permanent-deletion warning, 409/error toast, and refresh (FS02.7.3) |
-| Manage Users | `/dashboard/admin/users` | Admin | `[ ]` |
+| Manage Users | `/dashboard/admin/users` | Admin | `[~]` page + read-only table UI from real `GET /admin/users` with loading/error/empty states (FS03.4, verified 51/51 checks): photo/initials avatar, name, email, role chip, district, joined date, operator farm/phone and verification chip, disabled Verify/Unverify placeholders; role filter and verification modal actions pending (backend `GET /admin/users`, `PATCH /admin/users/:id/verify` + `/unverify` done in FS03.2/FS03.3) |
 | All Batches | `/dashboard/admin/batches` | Admin | `[ ]` |
 | Transactions | `/dashboard/admin/transactions` | Admin | `[ ]` |
 | Profile | `/dashboard/profile` | All logged-in | `[ ]` |
@@ -389,7 +390,7 @@ Required final fields:
 - `[x]` Sidebar menu changes by role
 - `[x]` Full-width dashboard, consistent theme
 - `[ ]` Overview numbers for Operator and Admin must come from MongoDB **aggregation pipelines** (`$match`, `$group`, `$sum`)
-- `[~]` Sidebar items for unimplemented pages are currently disabled placeholders — Manage Crops link is now enabled in the admin sidebar (FS02.5); remaining unimplemented items stay disabled until their pages are built
+- `[~]` Sidebar items for unimplemented pages are currently disabled placeholders — Manage Crops (FS02.5) and Manage Users (FS03.4) links are enabled in the admin sidebar; remaining unimplemented items stay disabled until their pages are built
 
 ---
 
@@ -466,9 +467,12 @@ Required final fields:
 
 ## 14.3 `/dashboard/admin/users`
 
-- `[ ]` Table: photo, name, email, role, district, joined date, verification status for operators
-- `[ ]` Filter by role
-- `[ ]` Verify / Unverify an operator
+- `[x]` Table: photo, name, email, role, district, joined date, verification status for operators — FS03.4 implemented and verified the read-only `/dashboard/admin/users` HeroUI Table from real `GET /admin/users` data (51/51 checks): User column with image or initials/icon Avatar fallback, name, email; role Chip (`Admin`/`Operator`/`User`, legacy normalized to User); district and joined date; operator Farm & Phone column; operator `Verified`/`Unverified` Chip and non-operator `Not applicable`; missing-value fallbacks; loading spinner, error Alert + Try Again, empty state + Refresh list; page protected by `requireRole("admin", "/dashboard/admin/users")`; responsive with internal table scroll below 1280px and no page horizontal overflow (1280/1024/768/390/320)
+- `[ ]` Filter by role — not started in the UI (backend `?role=` filter already exists, FS03.2)
+- `[~]` Verify / Unverify an operator — FS03.4 shows one contextual disabled button per operator row (`Verify` if unverified, `Unverify` if verified) with icons/labels and `aria-label`; clicking sends no request and opens no modal. HeroUI confirmation modals and `PATCH /admin/users/:id/verify` / `/unverify` wiring remain pending
+- `[~]` Backend APIs done (FS03.1 audit → FS03.2/FS03.3): `GET /admin/users` admin listing with safe fields + optional role filter and legacy normalization (FS03.2, 58/58 checks); `PATCH /admin/users/:id/verify` and `PATCH /admin/users/:id/unverify` via one shared helper, operator-only, `400` invalid id / `404` missing or non-operator, updates only `isVerified`, idempotent, safe 10-field response (FS03.3, 55/55 checks); existing `GET /admin/operators/pending` and `PATCH /admin/operators/:id/verify` preserved (old verify returns full document for compatibility; verify action currently still rendered on `/dashboard/admin`). UI table done in FS03.4; role filter and verify/unverify modal actions still pending
+- `[x]` Backend listing `GET /admin/users` (FS03.2, verified 58/58 checks): admin-only via `verifyToken` + `verifyAdmin`; returns all users newest `createdAt` first with optional `?role=user|operator|admin` filter (`400` for invalid filters); explicit safe fields `_id`, `name`, `email`, `image`, `role`, `district`, `phone`, `farmName`, `isVerified`, `createdAt`; legacy missing role counted as `user` and missing `isVerified` as `false` in both response and role filtering; empty array when none match; existing pending/verify operator APIs preserved
+- `[x]` Backend verify/unverify (FS03.3, verified 55/55 checks): `PATCH /admin/users/:id/verify` → `200 { message: "Operator verified successfully.", operator }`; `PATCH /admin/users/:id/unverify` → `200 { message: "Operator unverified successfully.", operator }`; both admin-only, operator accounts only, only `isVerified` updated, repeated calls safe/idempotent, safe fields only; immediate access effect confirmed with an existing operator JWT (blocked 403 pending before verify/unverify, 201 batch after verify); existing `PATCH /admin/operators/:id/verify` response structure preserved
 
 ## 14.4 `/dashboard/admin/batches`
 
@@ -530,11 +534,11 @@ Required final fields:
 
 # 18. Additional Requirements
 
-- `[~]` Loading state / skeleton on public pages and dashboard routes (`/batches` has `loading.tsx`; Manage Crops shows a HeroUI Spinner loading state; other dashboard routes still need skeletons)
+- `[~]` Loading state / skeleton on public pages and dashboard routes (`/batches` has `loading.tsx`; Manage Crops and Manage Users show a HeroUI Spinner loading state; other dashboard routes still need skeletons)
 - `[ ]` Custom 404 `not-found.tsx` with a farm-themed illustration and Back to Home button
 - `[x]` Toasts for auth, create/update/delete, status changes, payments, errors (HeroUI `toast`; assignment suggests sonner/react-hot-toast — HeroUI toast is used instead, acceptable but note it)
 - `[x]` No browser `alert()` usage
-- `[~]` Friendly empty states exist for batches and the Manage Crops table (FS02.5); other dashboard tables still need them
+- `[~]` Friendly empty states exist for batches, the Manage Crops table (FS02.5), and the Manage Users table (FS03.4); other dashboard tables still need them
 - `[ ]` Confirmation modal before deleting or cancelling anything (HeroUI Modal preferred)
 - `[ ]` Seed data: at least 8 crops, 2 verified operators, 10+ batches (some sold out, some dispatched/delivered), and a few paid orders
 
@@ -563,7 +567,7 @@ Required final fields:
 - `[x]` Full-width dashboard
 - `[ ]` Stats cards + one chart for quick data visualization (Admin overview)
 - `[ ]` User profile section
-- `[x]` Status badges with consistent colors across dashboards (pattern established; applied to Manage Crops Active/Inactive chips in FS02.5, to be applied to new tables)
+- `[x]` Status badges with consistent colors across dashboards (pattern established; applied to Manage Crops Active/Inactive chips in FS02.5 and Manage Users role/verification chips in FS03.4, to be applied to new tables)
 
 ---
 
@@ -600,7 +604,7 @@ Required final fields:
 |---|---|---|
 | `POST /api/orders`, `GET /api/orders/my`, `GET /api/payments/my`, `POST /api/ai/...` | `verifyToken`, `verifyUser` | `[ ]` |
 | `POST /api/batches`, `PATCH /api/batches/:id`, `DELETE /api/batches/:id`, `PATCH /api/batches/:id/status`, `GET /api/batches/:id/orders`, `GET /api/operator/stats` | `verifyToken`, `verifyOperator` | `[~]` only `POST /batches` exists |
-| `POST/PATCH/DELETE /api/crops`, `GET /api/admin/users`, `PATCH /api/admin/users/:id/verify`, `GET /api/admin/batches`, `GET /api/admin/payments`, `GET /api/admin/stats` | `verifyToken`, `verifyAdmin` | `[~]` `POST /crops`, `GET /crops/all`, `PATCH /crops/:id`, `DELETE /crops/:id` exist (no `/api` prefix); operator pending/verify exist; admin users/batches/payments/stats missing |
+| `POST/PATCH/DELETE /api/crops`, `GET /api/admin/users`, `PATCH /api/admin/users/:id/verify`, `GET /api/admin/batches`, `GET /api/admin/payments`, `GET /api/admin/stats` | `verifyToken`, `verifyAdmin` | `[~]` `POST /crops`, `GET /crops/all`, `PATCH /crops/:id`, `DELETE /crops/:id` exist (no `/api` prefix); `GET /admin/users`, `PATCH /admin/users/:id/verify`, `PATCH /admin/users/:id/unverify` exist (no `/api` prefix, FS03.2/FS03.3); operator pending/verify exist; admin batches, payments, stats missing |
 | `GET /api/batches`, `GET /api/batches/:id`, `GET /api/crops` | Public | `[~]` `GET /crops` public active list exists (no `/api` prefix, FS02.3); public batch endpoints missing |
 
 - Preserved route: `GET /crops/active` → `verifyToken`, `verifyVerifiedOperatorOrAdmin` (verified operator or admin) returns active crops (added FS02.2, preserved FS02.3).
@@ -685,7 +689,7 @@ Required final fields:
 1. **Server foundation:** `/api` prefix migration (with frontend), final `batches` schema + public list/details API with server-side search/filter/sort/pagination (Challenges 1 & 3) — crop CRUD APIs complete (FS02.3).
 2. **Operator features:** my-batches list, edit/delete/status rules, batch orders list, operator stats aggregation.
 3. **Orders + Stripe:** order creation, Stripe checkout, webhooks/verification, payment pages, atomic no-overselling (Challenge 4), payment records.
-4. **Admin features:** crops CRUD (list UI done in FS02.5; Add Crop fully wired to ImgBB upload + `POST /crops` in FS02.6.2; Edit Crop modal wired to `PATCH /crops/:id` with optional image replacement in FS02.7.1; Activate/Deactivate wired through one reusable HeroUI confirmation modal in FS02.7.2; Delete wired through a HeroUI confirmation modal with 409/error handling in FS02.7.3), users management, all batches, transactions, overview analytics + chart.
+4. **Admin features:** crops CRUD (list UI done in FS02.5; Add Crop fully wired to ImgBB upload + `POST /crops` in FS02.6.2; Edit Crop modal wired to `PATCH /crops/:id` with optional image replacement in FS02.7.1; Activate/Deactivate wired through one reusable HeroUI confirmation modal in FS02.7.2; Delete wired through a HeroUI confirmation modal with 409/error handling in FS02.7.3), users management (`GET /admin/users` listing API done in FS03.2; `PATCH /admin/users/:id/verify` + `/unverify` APIs done in FS03.3; `/dashboard/admin/users` read-only table UI done in FS03.4 with disabled Verify/Unverify placeholders; role filter and verification modal actions pending), all batches, transactions, overview analytics + chart.
 5. **Shared profile:** `/dashboard/profile` with image upload.
 6. **Batch details + pre-order UI:** real data, order form, live price summary, role/sold-out guards.
 7. **AI:** `modules/ai` Gemini chat with real batch/crop context; wire the existing chat UI.

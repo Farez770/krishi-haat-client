@@ -977,3 +977,146 @@ These instructions apply to the KrishiHaat project only, until the project is co
   - Make crop rename + legacy batch `cropName` sync atomic (currently sequential, no transaction).
 - **Suggested commit message:** `docs: record final admin crop management review and pending batch reference checks`
 - **Recommended next phase:** final Harvest Batch schema and APIs, resolving the pending reference-integrity checks above.
+
+### Phase FS03.1 — Existing User Management Audit (complete)
+
+- **Status:** Read-only audit complete in `krishi-haat-server` (no application code, packages, files, or database records changed). Only shared documentation updated (`AGENTS.md`, `PROJECT_REQUIREMENTS.md`).
+- **Existing pieces that can be reused:**
+  - **User model:** `src/modules/users/user.model.js` maps BetterAuth's `user` collection (explicit collection `"user"`, `versionKey: false`, `autoIndex: false`) with `name`, `email`, `image`, `emailVerified`, `role` (`user|operator|admin`, default `user`), `phone`, `district`, `address`, `farmName`, `isVerified` (default `false`), `createdAt`, `updatedAt`. Passwords/sessions live in BetterAuth's `account`/`session` collections, not in `user`.
+  - **BetterAuth protection:** `krishi-haat-client/src/lib/auth.ts` create hook only allows roles `user`/`operator` (operators need `farmName`) and forces `isVerified: false`; update hook rejects any client attempt to change `role` or `isVerified`. Admin changes use Mongoose directly (bypasses the hook intentionally).
+  - **Auth & admin middleware:** `verifyToken` (EdDSA-only JWKS check + required `sub`/`exp` + fresh MongoDB user load; sets trusted `req.user` with role/isVerified fallback) followed by `verifyAdmin` (`403 "Admin access is required."`). `verifyUser`, `verifyOperator` (role + `isVerified`), and `verifyVerifiedOperatorOrAdmin` also exist. `errorHandler` + `AppError` handle async errors and friendly JSON messages.
+  - **Existing admin module:** `src/modules/admin/admin.route.js` mounted at `/admin` (no `/api` prefix), with `GET /admin/operators/pending` (pending operators sorted by `createdAt`, safe `.select("name email phone district farmName createdAt")`, string `_id`) and `PATCH /admin/operators/:id/verify` (validates ObjectId `400`, requires existing `role: "operator"` `404`, sets `isVerified: true` + `updatedAt`, returns updated user). Client `pending-operators.tsx` consumes both and currently sits on `/dashboard/admin`.
+- **Missing Admin User Management requirements (section 14.3):**
+  - `GET /admin/users` (or `/api/admin/users`) to list **all** users with safe fields (photo/image, name, email, role, district, joined date/createdAt, verification status, plus optional phone/farmName for operators).
+  - Role filtering (`?role=user|operator|admin`) with validation (`400` on invalid role).
+  - Unverify operator API — no endpoint exists; existing verify only sets `true` and only matches operators.
+  - Response hardening on verify route: it currently returns the full user document; new endpoints should return a safe `.select(...)` projection and string `_id`.
+  - Assignment route naming uses `/api/admin/users` and `/api/admin/users/:id/verify`; existing routes lack `/api` and use `/admin/operators/...` (known project deviation).
+  - UI `/dashboard/admin/users` (table, role filter, verify/unverify) and moving verification off `/dashboard/admin` are future frontend phases, not part of this server audit.
+- **Recommended simplest implementation plan (next server phase, no duplication):**
+  1. Add `getAllUsers(role)` in `admin.service.js`: validate optional role against `["user", "operator", "admin"]`; query `User.find(role ? { role } : {})`; `.select("name email image role phone district farmName isVerified createdAt").sort({ createdAt: -1 }).lean()`; map `_id` to string. Never query `account`/`session` collections and never return password/session data.
+  2. Generalize the operator verification service into one helper (e.g. `setOperatorVerifiedById(id, isVerified)`) used by both verify and unverify; keep `verifyOperatorById` behavior and the existing `/admin/operators/:id/verify` route working for the current client until the UI moves.
+  3. Add routes in `admin.route.js` (all `verifyToken` + `verifyAdmin`): `GET /admin/users` (optional `?role=`), `PATCH /admin/users/:id/verify`, `PATCH /admin/users/:id/unverify` (or one toggle endpoint). Only change `isVerified` on `role: "operator"` accounts; reject invalid ids (`400`) and missing/non-operator users (`404`); validate boolean input if a toggle body is used; always return safe fields.
+  4. Later frontend phase: build `/dashboard/admin/users` (HeroUI Table + role filter + confirmation modals for verify/unverify), reuse `apiFetch`, and move/retire the old pending-operators card from `/dashboard/admin`.
+- **Sensitive-data / security notes:** `user` documents contain no password hash (stored in `account`); still use explicit safe projections on every list/verify response. Role/verification must only change through admin-guarded endpoints using fresh DB `req.user` (never trust body role/isVerified). Admin verify/unverify cannot touch `role` itself. Legacy user docs missing `role` are treated as `user` by middleware but would not match exact `role` filters until normalized.
+- **Suggested commit message:** `docs: record existing user management backend audit`
+- **Recommended next phase:** implement the Admin User Management APIs (`GET /admin/users`, verify/unverify) in the server `admin` module, then build `/dashboard/admin/users`.
+
+### Phase FS03.2 — Admin User Listing API (complete)
+
+- **Status:** Complete. Server-only phase in `krishi-haat-server`: added `GET /admin/users` by reusing the existing admin route/controller/service and `User` model. No verify/unverify changes, packages, new files, frontend code, migrations, or existing record changes. Temporary test data was removed afterward.
+- **Files modified (server repo `../krishi-haat-server/`):**
+  - `src/modules/admin/admin.service.js` — added `USER_ROLES`, `toSafeUser(user)`, and `getAllUsers(role)`.
+  - `src/modules/admin/admin.controller.js` — added `listUsers(req, res)`.
+  - `src/modules/admin/admin.route.js` — added `router.get("/users", verifyToken, verifyAdmin, listUsers)`.
+  - Client `AGENTS.md` and `PROJECT_REQUIREMENTS.md` — verified progress recorded.
+- **Endpoint (`GET /admin/users`, no `/api` prefix):**
+  - Protected by `verifyToken` + `verifyAdmin`: no/malformed token → `401`, buyer or operator (verified or not) → `403 "Admin access is required."`.
+  - Returns a raw JSON array of all users sorted by newest `createdAt` (`sort({ createdAt: -1 })`), with string `_id`.
+  - Optional `?role=user|operator|admin`; missing or empty `?role=` means all users; any other value (unknown role, wrong case, spaces, repeated query param) → `400 "Role filter must be one of: user, operator, admin."`.
+  - Legacy normalization: missing/null/empty `role` is treated as `"user"` both in the `?role=user` filter (`$or: [{ role: "user" }, { role: { $exists: false } }, { role: null }, { role: "" }]`) and in the response; missing `isVerified` becomes `false`. Legacy docs therefore appear under the `user` filter, never operator/admin.
+  - Explicit safe projection `.select("name email image role phone district farmName isVerified createdAt").lean()` plus `toSafeUser` returns exactly: `_id`, `name`, `email`, `image`, `role`, `district`, `phone`, `farmName`, `isVerified`, `createdAt` (missing values become `null`). `address`, `emailVerified`, `updatedAt`, passwords, and `__v` are never returned.
+  - Empty result returns `[]`; disconnected DB → `503 "Database is not connected yet."`; unexpected DB failure logs only `error.name` and returns `500 "Could not load users."`.
+  - Existing `GET /admin/operators/pending` and `PATCH /admin/operators/:id/verify` are unchanged.
+- **Testing performed (temporary `.tmp-fs032-test.mjs` in server dir, removed afterward; temporary `b_fs032_*` BetterAuth accounts and legacy docs deleted; isolated test server on port 5095 stopped): 58/58 checks passed.**
+  - `node --check` passed for all three modified server files.
+  - Real BetterAuth signup/sign-in/JWT via the running dev server on port 3000; accounts received JWTs while still `role: "user"` / operator, then roles were changed directly in MongoDB (stale claims), proving fresh DB role lookup.
+  - Authorization: `/health` 200; no token 401 `"Please log in to continue."`; malformed token 401; buyer, unverified operator, and verified operator 403 `"Admin access is required."`; admin 200 array.
+  - Listing: all temp accounts + legacy docs present; newest-first `createdAt` order verified; every item has exactly the 10 safe fields, 24-hex string `_id`, and no forbidden fields; values verified for image, district, phone, farmName, role, isVerified; admin `address` never exposed.
+  - Legacy docs (inserted directly via `User.collection`): missing role + missing `isVerified` → `role: "user"`, `isVerified: false`, missing strings `null`; `role: null` → user/false; operator with missing `isVerified` → `role: "operator"`, `isVerified: false` under `?role=operator`.
+  - Role filters: `user` includes explicit user + legacy missing/null role docs and excludes operators/admins; `operator` includes verified, unverified, and legacy operators; `admin` includes only admins; all three lists exactly partition the unfiltered list (sum of counts equals total); each filtered list sorted newest-first; empty `?role=` behaves like no filter.
+  - Invalid filters: `?role=superadmin`, `?role=USER`, `?role=123`, `?role=user&role=admin`, and `?role=%20user` all → 400 with the exact message; subsequent list unchanged.
+  - Existing APIs regression: pending list requires admin (401/403), includes unverified + legacy operator, excludes verified operators and non-operators, unchanged field shape; verify invalid id 400 `"Invalid operator id."`; verify non-operator 404 `"Operator not found."`; verify operator 200 `"Operator verified successfully."` with `operator.isVerified: true`; verified operator disappears from pending and appears as `isVerified: true` in `GET /admin/users?role=operator`; public `GET /crops` still 200 array.
+  - Service-level checks: `getAllUsers` returns `[]` when the query returns no users (test stub); after `mongoose.disconnect()` rejects with 503 `"Database is not connected yet."`.
+  - Cleanup verified: temp users/sessions/accounts and legacy docs removed (7 users removed: 4 BetterAuth + 3 legacy); DB back to the original 4 pre-existing users with unchanged role/verification distribution; no crops or batches created; temp test script removed; test server stopped; dev server on 3000 and backend on 5000 left untouched.
+- **Limitations / not implemented:**
+  - Operator verify/unverify endpoints (`PATCH /admin/users/:id/verify` / unverify) and safe projection on the existing verify response are intentionally left for the next phase.
+  - No pagination or search on `GET /admin/users`; it returns every matching user.
+  - Legacy docs with an invalid non-empty role string (not one of the three roles) would be returned as-is in the all-users list and missing from the three role filters until data is normalized; no migration was performed.
+  - No automated test files committed; verification used a temporary test script removed afterward.
+- **Suggested commit message:** `feat(server): add admin user listing API with role filter`
+- **Recommended next phase:** Admin operator verify/unverify APIs with safe responses, then build `/dashboard/admin/users`.
+
+### Phase FS03.3 — Operator Verify and Unverify APIs (complete)
+
+- **Status:** Complete. Server-only phase in `krishi-haat-server`: refactored operator verification into one shared helper and added admin user verify/unverify endpoints. No packages, new files, frontend code, migrations, or existing record changes. Temporary test data was removed afterward.
+- **Files modified (server repo `../krishi-haat-server/`):**
+  - `src/modules/admin/admin.service.js` — added private `updateOperatorVerification(id, isVerified, action)`; existing `verifyOperatorById(id)` now wraps it (same full-document response); added exported `setUserVerificationById(id, isVerified)` returning `toSafeUser(...)`.
+  - `src/modules/admin/admin.controller.js` — added `verifyUser` and `unverifyUser`; existing `verifyOperator` preserved.
+  - `src/modules/admin/admin.route.js` — added `PATCH /users/:id/verify` and `PATCH /users/:id/unverify` with `verifyToken` + `verifyAdmin`; existing routes preserved.
+  - Client `AGENTS.md` and `PROJECT_REQUIREMENTS.md` — verified progress recorded.
+- **Endpoints (no `/api` prefix):**
+  - `PATCH /admin/users/:id/verify` → `200 { message: "Operator verified successfully.", operator: <safe user> }`.
+  - `PATCH /admin/users/:id/unverify` → `200 { message: "Operator unverified successfully.", operator: <safe user> }`.
+  - Shared rules: protected by `verifyToken` + `verifyAdmin`; only `role: "operator"` accounts can change (`findOneAndUpdate({ _id: id, role: "operator" }, { $set: { isVerified } }, { new: true })`); invalid ObjectId → `400 "Invalid operator id."`; missing or non-operator account → `404 "Operator not found."`; only `isVerified` is written (no `updatedAt` or other field changes); repeated verify/unverify requests are idempotent (`200` with the same value); responses reuse the safe 10-field `toSafeUser` shape (`_id`, `name`, `email`, `image`, `role`, `district`, `phone`, `farmName`, `isVerified`, `createdAt`; no `address`, `emailVerified`, `updatedAt`, passwords, or `__v`).
+  - Existing `PATCH /admin/operators/:id/verify` preserved for frontend compatibility: same `{ message: "Operator verified successfully.", operator }` response with the full operator document (same keys as before, string `_id`, no `__v`), now using the shared helper (updates only `isVerified`). `GET /admin/operators/pending` unchanged.
+- **Testing performed (temporary `.tmp-fs033-test.mjs` in server dir, removed afterward; temporary `b_fs033_*` BetterAuth accounts, legacy docs, and 2 batches deleted; isolated test server on port 5096 stopped): 55/55 checks passed.**
+  - `node --check` passed for all three modified server files.
+  - Real BetterAuth signup/sign-in/JWT via the running dev server on port 3000; operator and admin tokens were issued while accounts still had stale role claims, then DB roles were changed — proving fresh DB authorization/role checks.
+  - Authorization on both new endpoints: no token 401 `"Please log in to continue."`, malformed token 401, buyer/unverified operator/verified operator 403 `"Admin access is required."`; unauthorized attempts changed nothing.
+  - Invalid IDs on both endpoints → 400 `"Invalid operator id."`.
+  - Non-operator protection: buyer account, admin account, legacy missing-role user, and random valid ObjectId → 404 `"Operator not found."` on both endpoints; those raw documents stayed unchanged; admin self-target left `role: "admin"` and `isVerified: false`.
+  - Verify/unverify: responses 200 with exact messages, only `message` + `operator`, safe 10-key `operator` (no forbidden fields); raw DB before/after comparison proved only `isVerified` changed (including `updatedAt` unchanged); repeated verify and repeated unverify each returned 200 idempotently with no other document changes; `GET /admin/users?role=operator` and pending list reflected every change; legacy operator doc missing `isVerified` verified via the old endpoint adding only `isVerified` (no `updatedAt` added).
+  - Immediate access changes with existing JWT: same operator JWT before verification → `POST /batches` 403 exact pending message; after new verify → 201 batch created; after new unverify → 403 exact pending message again; operator2's existing JWT after new unverify → 403, then after old verify endpoint → 201 — all without refreshing tokens.
+  - Existing API compatibility: `PATCH /admin/operators/:id/verify` returns `{ message, operator }` with the same full-document key set as the raw DB doc plus string `_id` (no `__v`), `isVerified: true`; repeated call idempotent; invalid id 400, non-operator 404, no token 401, buyer 403; pending list 401/403 preserved.
+  - Service-level: `verifyOperatorById` and `setUserVerificationById` reject with 503 `"Database is not connected yet."` after DB disconnect.
+  - Cleanup verified: temp users, sessions, accounts, legacy docs, and 2 batches removed; DB restored to the original 4 users with unchanged role/verification distribution, 0 batches, 0 crops; temp script removed; test server stopped; dev server 3000 and backend 5000 untouched.
+- **Limitations / not implemented:**
+  - Existing `PATCH /admin/operators/:id/verify` still returns the full operator document (not the safe projection) to preserve frontend compatibility; the new `/admin/users` endpoints return safe fields only. Update/retire the old route when the frontend moves to the new endpoints.
+  - Only operator accounts can be verified/unverified; buyer/admin verification fields are never changed (404 for those targets).
+  - Unverifying an operator does not affect batches already created; only future batch creation is blocked by `verifyOperator`.
+  - No `/dashboard/admin/users` UI yet (table, role filter, verify/unverify confirmation modals remain for the next frontend phase); no pagination on the user list; no audit history of verification changes.
+  - No automated test files committed; verification used a temporary test script removed afterward.
+- **Suggested commit message:** `feat(server): add admin operator verify and unverify APIs`
+- **Recommended next phase:** build `/dashboard/admin/users` UI with role filter and verify/unverify HeroUI confirmation modals, and move operator verification off `/dashboard/admin`.
+
+### Phase FS03.4 — Manage Users Page UI (complete)
+
+- **Status:** Complete. Frontend-only phase in `krishi-haat-client`: added the admin-only `/dashboard/admin/users` page with a read-only HeroUI Table backed by the existing protected `GET /admin/users` endpoint, loading/error/empty states, and enabled the "Manage Users" admin sidebar link. No role filter UI, verification modals, mutation calls, packages, backend changes, or database changes. Verify/Unverify buttons are disabled placeholders; the existing admin overview operator-verification card is unchanged.
+- **Files created:**
+  - `src/app/(dashboard)/dashboard/admin/users/page.tsx` — Server Component with `export const instant = false`, metadata title `Manage Users | KrishiHaat` and description, `await requireRole("admin", "/dashboard/admin/users")`, renders `<AdminUsers />`.
+  - `src/components/dashboard/admin-users.tsx` — `"use client"` component with the header, states, users table, and real data loading.
+- **Files modified:**
+  - `src/components/dashboard/DashboardSidebar.tsx` — admin "Manage Users" item now has `href: "/dashboard/admin/users"`, so it renders as an enabled link and uses the existing exact-match active logic (`pathname === href`). Other unimplemented admin items remain disabled placeholders.
+  - `AGENTS.md`, `PROJECT_REQUIREMENTS.md` — verified progress recorded.
+- **Page header:** dark green `rounded-[24px] bg-[#14532d]` card matching Manage Crops, lime "Admin · User management" pill with `FiUsers`, heading "Manage Users", and description "Review registered buyers, operators, and admins. Verified operators can create harvest batches for buyers to pre-order."
+- **Data loading:** `apiFetch<ManagedUser[]>("/admin/users")` (Bearer token + refresh-on-401 handled by `apiFetch`). Initial load uses `useEffect` with a `cancelled` flag; `loadUsers()` resets loading/error for Try Again and Refresh list. Type fields: `_id`, `name`, `email`, `image`, `role`, `district`, `phone`, `farmName`, `isVerified`, `createdAt`.
+- **States:**
+  - **Loading:** white rounded card with HeroUI `Spinner` (`size="lg" color="current"`) and "Loading users..." in `role="status" aria-live="polite"`.
+  - **Error:** HeroUI `Alert status="danger"` titled "Could not load users" with the API/network message and an enabled "Try Again" outline button (`FiRefreshCw`) calling `loadUsers()`.
+  - **Empty:** dashed green card with `FiUsers` icon, heading "No users yet", text "No user accounts were found. Once people register, they will appear in this table.", and enabled "Refresh list" outline button.
+- **Users table:** HeroUI `Table variant="secondary"` in a white rounded card; `Table.ScrollContainer` wraps `Table.Content aria-label="Users list" className="min-w-[880px]"` (cells/headers use `px-2` for compact desktop fit). Columns: **User** (row header), **Role**, **District**, **Joined**, **Farm & Phone**, **Verification**, **Actions**. Rows show:
+  - User: HeroUI `Avatar` with `Avatar.Image` when `image` is set and initials (`Avatar.Fallback`) or `FiUser` icon fallback (broken image falls back to initials/icon); bold name and muted email with mail icon. Long emails wrap via `break-all`.
+  - Role: soft HeroUI `Chip` — `Admin` accent, `Operator` warning, `User`/legacy/missing default. Unknown non-empty role strings display as-is.
+  - District: value or muted "Not provided".
+  - Joined: formatted `en-US` date (`Dec 21, 2026`) or "Not available" for missing/invalid dates.
+  - Farm & Phone: for operators only, farm name (home icon) and phone (phone icon) with "Farm not provided"/"Phone not provided" fallbacks; non-operators show muted "—".
+  - Verification: operators show `Verified` (success) or `Unverified` (warning) soft Chip; non-operators show "Not applicable".
+  - Actions: operators show one disabled contextual HeroUI `Button` (`Verify` green styling with `FiUserCheck` when unverified, `Unverify` amber styling with `FiUserX` when verified) with `aria-label="Verify <name>"` / `"Unverify <name>"`; non-operators show muted "—". Buttons have no click handler and make no API call.
+  - Missing name falls back to "Unnamed user"; missing email to "No email provided".
+- **Sidebar/navigation:** "Manage Users" is enabled and active (`aria-current="page"`, `data-active`) only on `/dashboard/admin/users`; "Overview" is inactive there and "Manage Users" stays an enabled link on `/dashboard/admin`. Desktop expanded/collapsed rail and mobile drawer all show the link; selecting it in the mobile drawer closes the Sheet. User/operator sidebars do not contain the link; wrong-role access redirects via `requireRole`.
+- **Responsive:** verified at 1280, 1024, 768, 390, and 320 px with no page horizontal overflow. At 1280 px the table fits its card without internal scrolling (client 943 px = scroll 943 px, columns User 218 / Role 103 / District 114 / Joined 120 / Farm & Phone 144 / Verification 112 / Actions 132); below 1280 px the table scrolls horizontally inside its card. On mobile the desktop sidebar is hidden and the top-bar trigger opens the drawer with the enabled Manage Users link.
+- **Testing performed:**
+  - Targeted ESLint on `admin-users.tsx` and `page.tsx`: passed; full-project `npx eslint`: 0 errors and 1 pre-existing warning in `src/components/home/hero.tsx`; `npx tsc --noEmit`: passed; `npm run build`: passed with route list adding `ƒ /dashboard/admin/users` and all previous routes intact.
+  - Temporary headless Edge CDP test against the production build (`next start` on port 3100 with `BETTER_AUTH_URL=http://localhost:3000`; `--disable-web-security` for the port-3100 origin; temporary `b_fs034_*` accounts whose roles were changed in MongoDB after JWT issuance so tokens carried stale `user` claims; a legacy user doc missing name/role/createdAt/image; temp data cleaned up): **51/51 checks passed**.
+    - Authorization/redirects: logged-out `/dashboard/admin/users` → `/login?redirect=/dashboard/admin/users`; buyer → `/dashboard/user` with no Manage Users/Manage Crops link; operator → `/dashboard/operator` with no Manage Users link; admin stays on the page.
+    - Loading: delayed real request shows spinner + "Loading users...", no table, and captures `GET http://localhost:5000/admin/users` with `Authorization: Bearer <token>`.
+    - Error/retry: intercepted 500 shows danger Alert "Could not load users" + server message "Temporary test failure.", enabled "Try Again", no table; clicking Try Again refetches and recovers the real table.
+    - Empty/refresh: intercepted `[]` shows "No users yet" + "No user accounts were found.", enabled "Refresh list", no table; clicking refreshes and recovers the table.
+    - Page/sidebar: title `Manage Users | KrishiHaat`; header pill/heading/description; 7 columns in exact order + `aria-label="Users list"`; Manage Users link href/active state; Overview inactive; All Batches/Transactions/My Profile disabled; zero role filters/dropdowns and zero dialogs.
+    - Rows (9 total: 4 pre-existing + 5 temp): admin with `/hero-image.png` image, Admin accent chip, district, formatted joined date, "Not applicable", no action button; buyer with initials "FB" fallback, User chip; verified operator shows farm, phone, success Verified chip, warning Operator chip, disabled `Unverify` button with `aria-label="Unverify FS034 Verified Operator"`; unverified operator with broken image URL falls back to initials "FS" and shows District/Farm/Phone fallbacks, warning Unverified chip, disabled `Verify` button; legacy doc missing name/role/photo/date shows "Unnamed user", email, User chip, "Not provided", "Not available", "—", "Not applicable", and `FiUser` icon fallback.
+    - Actions: Verify/Unverify buttons appear only on operator rows, all native disabled; clicking the disabled Verify button sends no request and opens no dialog; no non-GET request was made from the page.
+    - Navigation/regression: Overview link returns to `/dashboard/admin`, pending operators render, and the existing overview Verify button still verifies the temporary unverified operator (`PATCH /admin/operators/<id>/verify`, success toast, pending card removed); returning to Manage Users reloads and shows the operator as `Verified` with disabled `Unverify`. Collapsing the sidebar keeps the Manage Users link active and usable with no overflow.
+    - Responsive: no page horizontal overflow at 1280/1024/768/390/320; 1280 table fits without internal scroll; 1024/768/390/320 table scrolls internally (verified `scrollLeft` changes).
+    - Mobile 390: desktop sidebar hidden, trigger visible, drawer lists Manage Users (active, enabled) and Overview; navigating via Overview closes the drawer with no overflow; reopening and selecting active Manage Users closes the drawer.
+    - No unexpected browser console/runtime errors (only the intentional missing avatar test request).
+  - Cleanup verified: all temporary users, sessions, accounts, and legacy doc deleted (0 leftovers; DB back to 4 pre-existing users, 2 sessions, 6 accounts, 0 batches, 0 crops); temp test script and output files removed; test server on port 3100 stopped; existing dev server on port 3000 and backend on port 5000 untouched.
+- **Limitations / intentionally not implemented:**
+  - Role filter is not in the UI yet (`GET /admin/users?role=` already supports it).
+  - Verify/Unverify buttons are disabled placeholders; no HeroUI confirmation modal, API mutation, toast, or refresh flow is wired yet. The existing admin overview pending-operator Verify flow remains the only working verification UI.
+  - Moving/retiring operator verification from `/dashboard/admin` is still pending (recorded deviation).
+  - No search, sort, or pagination on the users table; long lists render all rows.
+  - At widths below 1280 px the 7-column table requires horizontal scrolling inside its card.
+  - No automated test files committed; verification used a temporary script removed afterward. No pixel-diff regression.
+- **Suggested commit message:** `feat(dashboard): add admin manage users page with real user table`
+- **Recommended next phase:** wire Verify/Unverify through HeroUI confirmation modals with toasts + table refresh, add role filter UI, then move verification off the admin overview and continue with the final Harvest Batch schema/APIs.
