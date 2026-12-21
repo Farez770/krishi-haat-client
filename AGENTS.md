@@ -1120,3 +1120,70 @@ These instructions apply to the KrishiHaat project only, until the project is co
   - No automated test files committed; verification used a temporary script removed afterward. No pixel-diff regression.
 - **Suggested commit message:** `feat(dashboard): add admin manage users page with real user table`
 - **Recommended next phase:** wire Verify/Unverify through HeroUI confirmation modals with toasts + table refresh, add role filter UI, then move verification off the admin overview and continue with the final Harvest Batch schema/APIs.
+
+### Phase FS03.5 — Role Filter Integration (complete)
+
+- **Status:** Complete. Frontend-only phase in `krishi-haat-client`: added a HeroUI Select role filter to the existing Manage Users page. Only `src/components/dashboard/admin-users.tsx` was modified in code (plus `AGENTS.md` and `PROJECT_REQUIREMENTS.md`). No new files, packages, API changes, or backend changes. Loading, error + Try Again, and empty + Refresh list states are reused; Verify/Unverify buttons remain disabled placeholders.
+- **Files modified:**
+  - `src/components/dashboard/admin-users.tsx` — added HeroUI `Select` + `ListBox` import, `RoleFilter` type (`"all" | "user" | "operator" | "admin"`), `ROLE_FILTER_OPTIONS` (`All Roles`, `User`, `Operator`, `Admin`), `roleFilter` state defaulting to `"all"`, and `getUsersEndpoint(role)` (`/admin/users` for All Roles, `/admin/users?role=<role>` otherwise). Initial load `useEffect` now depends on `roleFilter` and loads `getUsersEndpoint(roleFilter)` with a `cancelled` cleanup flag so stale responses are ignored; `loadUsers()` (used by Try Again and Refresh list) fetches the currently selected role. Added a white rounded filter card below the header with "Filter by role" heading and helper text "Show buyers, operators, or admins.", and a full-width-on-mobile / `sm:w-56` HeroUI Select (`name="role"`, `aria-label="Filter users by role"`, `fullWidth`) with `Select.Trigger` / `Select.Value` / `Select.Indicator`, `Select.Popover`, `ListBox` items with `All Roles`, `User`, `Operator`, `Admin` and `ListBox.ItemIndicator`.
+  - `AGENTS.md`, `PROJECT_REQUIREMENTS.md` — verified progress recorded.
+- **Behavior:**
+  - Default selection is `All Roles`; initial request is `GET /admin/users` with no query parameters.
+  - Selecting `User`, `Operator`, or `Admin` requests `GET /admin/users?role=user`, `?role=operator`, or `?role=admin` respectively and shows only matching rows.
+  - Selecting `All Roles` again requests `GET /admin/users` with no query string.
+  - The filter card stays visible above the loading/error/empty/table states; changing filter shows the existing loading spinner, and filtered failures/empty results show the existing error Alert + Try Again / empty state + Refresh list.
+  - The selected filter remains selected during error and empty states; Try Again and Refresh list refetch the currently selected role (not always all users).
+- **Testing performed:**
+  - `npx eslint "src/components/dashboard/admin-users.tsx"`: passed; full-project `npx eslint`: 0 errors, 1 pre-existing warning in `src/components/home/hero.tsx`; `npx tsc --noEmit`: passed; `npm run build`: passed with route list unchanged (`ƒ /dashboard/admin/users` present).
+  - Temporary headless Edge CDP test against the production build (`next start` on port 3100 with `BETTER_AUTH_URL=http://localhost:3000`; `--disable-web-security` for the port-3100 origin; temporary `b_fs035_*` admin account whose role was set in MongoDB after JWT issuance; baseline 4 users + temp admin; CDP Fetch interception for error/empty states; temporary script and data removed afterward): **16/16 checks passed**.
+    - Initial load defaulted to All Roles, requested `GET http://localhost:5000/admin/users` with no `?`, and rendered all 5 users.
+    - Filter card heading/helper text and visible Select trigger with "All Roles" present; no page overflow at 1280.
+    - Options listed in order: `All Roles`, `User`, `Operator`, `Admin`.
+    - Selecting `User` requested `/admin/users?role=user` and showed 2 only-User rows; `Operator` requested `/admin/users?role=operator` and showed 1 Operator row; `Admin` requested `/admin/users?role=admin` and showed 2 Admin rows; `All Roles` requested `/admin/users` with no query and restored all 5 rows.
+    - Intercepted 500 on selecting Operator showed the danger error Alert "Could not load users" + "Temporary test failure.", kept the Operator filter selected, showed no table, and showed enabled Try Again; clicking Try Again refetched `/admin/users?role=operator` and recovered the Operator row.
+    - Intercepted `[]` on selecting User showed the empty state "No users yet" + "No user accounts were found." with User filter still selected, no table, and enabled Refresh list; clicking Refresh list refetched `/admin/users?role=user` and recovered the User rows.
+    - 390px: filter trigger visible inside the viewport and no horizontal page overflow.
+    - No unexpected browser console errors/runtime exceptions (only the intentional intercepted 500 message).
+  - Cleanup verified: temporary admin user, sessions, and accounts removed (0 leftovers; DB back to 4 pre-existing users, 2 sessions, 6 accounts, 0 batches, 0 crops); temp script/output files removed; test server on port 3100 stopped; existing dev server on port 3000 and backend on port 5000 untouched.
+- **Limitations / not implemented:**
+  - Filter state is component state only (not stored in the URL), so reloading `/dashboard/admin/users` returns to All Roles.
+  - Filtered empty state reuses the existing `No users yet` / `No user accounts were found...` wording without role-specific copy.
+  - Verify/Unverify modal actions remain disabled placeholders; no verification mutation was added.
+  - No automated test files committed; verification used a temporary script removed afterward. No visual pixel-diff regression.
+- **Suggested commit message:** `feat(dashboard): add role filter to admin manage users page`
+- **Recommended next phase:** wire Verify/Unverify through HeroUI confirmation modals with toasts + table refresh, then move verification off the admin overview and continue with the final Harvest Batch schema/APIs.
+
+### Phase FS03.6 — Verify/Unverify Operator (complete)
+
+- **Status:** Complete. Frontend-only phase in `krishi-haat-client`: enabled the existing Verify/Unverify buttons on the Manage Users page and wired them through one reusable HeroUI confirmation modal. Only `src/components/dashboard/admin-users.tsx` was modified in code (plus `AGENTS.md` and `PROJECT_REQUIREMENTS.md`). No new files, packages, API changes, or backend changes. The existing admin overview verification UI (`pending-operators.tsx`) is unchanged.
+- **Files modified:**
+  - `src/components/dashboard/admin-users.tsx` — imported `useRef`, `Modal`, `toast`, `FiLoader`; added `statusUser` state (`ManagedUser | null`); removed `isDisabled` from the row action button and added `onClick={() => setStatusUser(user)}` plus hover styling (kept dynamic `aria-label="Verify <name>"` / `"Unverify <name>"` and green/amber styling); conditionally renders `<UserVerificationModal key={statusUser._id} user={statusUser} onClose={() => setStatusUser(null)} onUpdated={loadUsers} />`. Added the local `UserVerificationModal` component at the end of the file.
+  - `AGENTS.md`, `PROJECT_REQUIREMENTS.md` — verified progress recorded.
+- **`UserVerificationModal` behavior (reuses the `CropStatusModal` pattern from `admin-crops.tsx`):**
+  - One reusable modal for both actions; the action is derived from `user.isVerified` (`Unverify` when verified, `Verify` when unverified) and the request path is `/admin/users/<id>/unverify` or `/admin/users/<id>/verify`.
+  - HeroUI `Modal` → `Modal.Backdrop isOpen` (blur variant, `isDismissable`/`isKeyboardDismissDisabled` tied to the pending state) → `Modal.Container size="md"` → `Modal.Dialog sm:max-w-md` with `Modal.CloseTrigger isDisabled` while pending.
+  - Header: `Modal.Icon` (amber `FiUserX` for unverify, green `FiUserCheck` for verify), heading `"Unverify this operator?"` / `"Verify this operator?"`, and explanatory text ("Unverified operators cannot create new harvest batches until an admin verifies them again." / "Verified operators can create harvest batches for buyers to pre-order.").
+  - Body: compact operator card with HeroUI `Avatar` (image or initials / `FiUser` fallback), real name (fallback `Unnamed user`) and email (fallback `No email provided`), then a confirmation sentence naming the operator — verify: "They will be able to create harvest batches right away."; unverify: "They will no longer be able to create new harvest batches."
+  - Footer: Cancel (`slot="close"`, secondary) and confirm button (`FiUserCheck`/`FiUserX` + `"Verify Operator"` / `"Unverify Operator"`, green for verify, amber for unverify).
+  - Pending state: `submittingRef` guard plus `isSubmitting`; confirm shows `FiLoader` + `"Updating..."` with `aria-busy`, Cancel/confirm/X disabled, Escape and backdrop dismissal blocked, repeated clicks ignored. Cancel/X/Escape/backdrop send no request.
+  - Success: `toast.success("Operator verified successfully.")` or `"Operator unverified successfully."`, closes the modal (`onClose()`), then awaits `onUpdated()` (`loadUsers`), which refetches the **currently selected role filter** so the table stays on the chosen filter.
+  - Failure: `toast.danger(message)` with the server/helper message (fallback "Could not update the operator verification. Please try again."); the modal stays open with buttons re-enabled so the admin can retry or cancel.
+- **Testing performed:**
+  - Targeted ESLint on `admin-users.tsx`: passed; `npx tsc --noEmit`: passed; `npm run build`: passed with route list unchanged (`ƒ /dashboard/admin/users` present).
+  - Temporary headless Edge CDP test against the production build (`next start` on port 3100 with `BETTER_AUTH_URL=http://localhost:3000`; `--disable-web-security` for the port-3100 origin; temporary `b_fs036_*` admin + unverified operator accounts whose roles were set in MongoDB after JWT issuance, so tokens carried stale claims; CDP Fetch interception for the failure case; temporary script and data removed afterward): **16/16 checks passed**.
+    - Unverified operator row (Operator filter) shows the `Unverified` chip and an enabled `Verify` button.
+    - Verify modal shows the operator name, action-specific heading and confirmation text, Cancel, and `Verify Operator`; opening it sends no PATCH.
+    - Cancel closes the modal, sends no request, and the operator stays unverified in MongoDB.
+    - Intercepted 500 failure: while pending the button shows `Updating...`, Cancel is disabled, and a rapid duplicate click sends no second request; then the danger toast shows the server message, the modal stays open with buttons re-enabled, the operator stays unverified, and exactly one PATCH went to `/admin/users/<id>/verify`.
+    - Retrying in the same modal succeeds: success toast `Operator verified successfully.`, modal closes, table refetches `/admin/users?role=operator`, row shows `Verified` + `Unverify`, MongoDB `isVerified: true`, exactly one PATCH.
+    - Unverify modal shows its own heading/message and `Unverify Operator`; confirming shows `Operator unverified successfully.`, closes the modal, refreshes the Operator-filtered table (`Unverified` + `Verify`), persists `isVerified: false`, exactly one PATCH to `/admin/users/<id>/unverify`.
+    - 390×844: confirmation modal fits the viewport with visible actions and no horizontal page overflow.
+    - No unexpected browser console errors/runtime exceptions; no batches created and other counts unchanged apart from the temporary users.
+  - Cleanup verified: temporary users, sessions, and accounts removed (0 leftovers; DB back to 4 pre-existing users, 2 sessions, 6 accounts, 0 batches, 0 crops); temp script/output files removed; test server on port 3100 stopped; existing dev server on port 3000 and backend on port 5000 untouched.
+- **Limitations / not implemented:**
+  - Verification changes are applied immediately with no audit history; unverifying does not affect batches already created, only future batch creation.
+  - The existing admin overview pending-operator verification card and `PATCH /admin/operators/:id/verify` route were intentionally left unchanged; moving verification fully off `/dashboard/admin` is still pending.
+  - No `/dashboard/admin/users` pagination or search; the selected role filter is still component state only (reload resets to All Roles).
+  - No automated test files committed; verification used a temporary script removed afterward. No visual pixel-diff regression.
+- **Suggested commit message:** `feat(dashboard): wire operator verify/unverify confirmation modal`
+- **Recommended next phase:** move verification off the admin overview (retire the pending-operators card / old verify route), then final Harvest Batch schema and APIs.
