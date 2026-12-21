@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Alert, Button, Chip, Spinner, Table } from "@heroui/react";
+import { useEffect, useRef, useState } from "react";
+import { Alert, Button, Chip, Modal, Spinner, Table, toast } from "@heroui/react";
 import { FaSeedling } from "react-icons/fa6";
 import {
   FiEdit2,
+  FiLoader,
   FiPlus,
   FiPower,
   FiRefreshCw,
@@ -12,6 +13,7 @@ import {
 } from "react-icons/fi";
 import { apiFetch } from "@/lib/api";
 import AddCropModal from "@/components/dashboard/add-crop-modal";
+import EditCropModal from "@/components/dashboard/edit-crop-modal";
 
 type Crop = {
   _id: string;
@@ -37,6 +39,9 @@ export default function AdminCrops() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [editingCrop, setEditingCrop] = useState<Crop | null>(null);
+  const [statusCrop, setStatusCrop] = useState<Crop | null>(null);
+  const [deletingCrop, setDeletingCrop] = useState<Crop | null>(null);
 
   async function loadCrops() {
     setLoading(true);
@@ -234,9 +239,9 @@ export default function AdminCrops() {
                             isIconOnly
                             size="sm"
                             variant="ghost"
-                            isDisabled
+                            onClick={() => setEditingCrop(crop)}
                             aria-label={`Edit ${crop.name}`}
-                            className="size-9 rounded-lg border border-green-900/10 bg-white text-green-800"
+                            className="size-9 rounded-lg border border-green-900/10 bg-white text-green-800 hover:bg-green-50"
                           >
                             <FiEdit2 aria-hidden />
                           </Button>
@@ -246,12 +251,12 @@ export default function AdminCrops() {
                             isIconOnly
                             size="sm"
                             variant="ghost"
-                            isDisabled
+                            onClick={() => setStatusCrop(crop)}
                             aria-label={`${crop.isActive ? "Deactivate" : "Activate"} ${crop.name}`}
                             className={
                               crop.isActive
-                                ? "size-9 rounded-lg border border-amber-200 bg-amber-50 text-amber-700"
-                                : "size-9 rounded-lg border border-green-200 bg-green-50 text-green-700"
+                                ? "size-9 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
+                                : "size-9 rounded-lg border border-green-200 bg-green-50 text-green-700 hover:bg-green-100"
                             }
                           >
                             <FiPower aria-hidden />
@@ -262,9 +267,9 @@ export default function AdminCrops() {
                             isIconOnly
                             size="sm"
                             variant="ghost"
-                            isDisabled
+                            onClick={() => setDeletingCrop(crop)}
                             aria-label={`Delete ${crop.name}`}
-                            className="size-9 rounded-lg border border-red-200 bg-red-50 text-red-600"
+                            className="size-9 rounded-lg border border-red-200 bg-red-50 text-red-600 hover:bg-red-100"
                           >
                             <FiTrash2 aria-hidden />
                           </Button>
@@ -284,6 +289,340 @@ export default function AdminCrops() {
         onOpenChange={setIsAddModalOpen}
         onCreated={loadCrops}
       />
+
+      {editingCrop ? (
+        <EditCropModal
+          key={editingCrop._id}
+          crop={editingCrop}
+          onClose={() => setEditingCrop(null)}
+          onUpdated={loadCrops}
+        />
+      ) : null}
+
+      {statusCrop ? (
+        <CropStatusModal
+          key={statusCrop._id}
+          crop={statusCrop}
+          onClose={() => setStatusCrop(null)}
+          onUpdated={loadCrops}
+        />
+      ) : null}
+
+      {deletingCrop ? (
+        <CropDeleteModal
+          key={deletingCrop._id}
+          crop={deletingCrop}
+          onClose={() => setDeletingCrop(null)}
+          onDeleted={loadCrops}
+        />
+      ) : null}
     </div>
+  );
+}
+
+type CropStatusModalProps = {
+  crop: Crop;
+  onClose: () => void;
+  onUpdated: () => void | Promise<void>;
+};
+
+// One reusable confirmation modal for both Activate and Deactivate.
+function CropStatusModal({ crop, onClose, onUpdated }: CropStatusModalProps) {
+  const isDeactivating = crop.isActive;
+  const actionLabel = isDeactivating ? "Deactivate" : "Activate";
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+
+  function handleOpenChange(open: boolean) {
+    // Do not dismiss the modal while the status update is running.
+    if (!open && isSubmitting) return;
+    if (!open) onClose();
+  }
+
+  async function handleConfirm() {
+    if (submittingRef.current) return;
+
+    submittingRef.current = true;
+    setIsSubmitting(true);
+
+    try {
+      await apiFetch<{ message?: string }>(`/crops/${crop._id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ isActive: !crop.isActive }),
+      });
+
+      toast.success(
+        isDeactivating
+          ? "Crop deactivated successfully."
+          : "Crop activated successfully.",
+      );
+      onClose();
+      await onUpdated();
+    } catch (caughtError) {
+      toast.danger(
+        caughtError instanceof Error && caughtError.message
+          ? caughtError.message
+          : "Could not update the crop status. Please try again.",
+      );
+      // Keep the modal open so the admin can try again.
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <Modal>
+      <Modal.Backdrop
+        isOpen
+        onOpenChange={handleOpenChange}
+        isDismissable={!isSubmitting}
+        isKeyboardDismissDisabled={isSubmitting}
+        variant="blur"
+      >
+        <Modal.Container size="md" placement="center" scroll="inside">
+          <Modal.Dialog className="max-h-[calc(100dvh-2rem)] sm:max-w-md">
+            <Modal.CloseTrigger isDisabled={isSubmitting} />
+
+            <Modal.Header>
+              <Modal.Icon
+                className={
+                  isDeactivating
+                    ? "bg-amber-100 text-amber-700"
+                    : "bg-green-100 text-green-800"
+                }
+              >
+                <FiPower className="size-5" aria-hidden />
+              </Modal.Icon>
+              <Modal.Heading>{actionLabel} this crop?</Modal.Heading>
+              <p className="text-sm leading-6 text-gray-500">
+                {isDeactivating
+                  ? "Inactive crops are hidden from the public crop list and cannot be used for new harvest batches."
+                  : "Active crops are available in the public crop list and to verified operators when creating harvest batches."}
+              </p>
+            </Modal.Header>
+
+            <Modal.Body>
+              <div className="rounded-xl border border-green-900/10 bg-green-50/60 p-3">
+                <div className="flex items-center gap-3">
+                  {/* Crop images can be any admin-entered URL, so next/image remote hosts are not configured. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={crop.image}
+                    alt={crop.name}
+                    width={48}
+                    height={48}
+                    className="size-12 shrink-0 rounded-lg border border-green-900/10 bg-white object-cover"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-green-950">
+                      {crop.name}
+                    </p>
+                    <p className="mt-0.5 text-xs text-gray-500">
+                      {crop.category} · {crop.season}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <p className="mt-3 text-sm leading-6 text-gray-700">
+                {isDeactivating ? (
+                  <>
+                    Are you sure you want to deactivate{" "}
+                    <span className="font-semibold text-green-950">
+                      {crop.name}
+                    </span>
+                    ? It will be marked as inactive right away.
+                  </>
+                ) : (
+                  <>
+                    Are you sure you want to activate{" "}
+                    <span className="font-semibold text-green-950">
+                      {crop.name}
+                    </span>
+                    ? It will be marked as active right away.
+                  </>
+                )}
+              </p>
+            </Modal.Body>
+
+            <Modal.Footer className="flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                slot="close"
+                variant="secondary"
+                isDisabled={isSubmitting}
+                className="w-full rounded-xl sm:w-auto"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleConfirm}
+                isDisabled={isSubmitting}
+                aria-busy={isSubmitting}
+                className={
+                  isDeactivating
+                    ? "w-full rounded-xl bg-amber-600 text-white sm:w-auto"
+                    : "w-full rounded-xl bg-green-800 text-white sm:w-auto"
+                }
+              >
+                {isSubmitting ? (
+                  <>
+                    <FiLoader className="animate-spin" aria-hidden />
+                    Updating...
+                  </>
+                ) : (
+                  <>
+                    <FiPower aria-hidden />
+                    {actionLabel} Crop
+                  </>
+                )}
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal>
+  );
+}
+
+type CropDeleteModalProps = {
+  crop: Crop;
+  onClose: () => void;
+  onDeleted: () => void | Promise<void>;
+};
+
+// Delete confirmation modal. The server refuses to delete crops used by batches.
+function CropDeleteModal({ crop, onClose, onDeleted }: CropDeleteModalProps) {
+  const [isDeleting, setIsDeleting] = useState(false);
+  const deletingRef = useRef(false);
+
+  function handleOpenChange(open: boolean) {
+    // Do not dismiss the modal while the delete request is running.
+    if (!open && isDeleting) return;
+    if (!open) onClose();
+  }
+
+  async function handleDelete() {
+    if (deletingRef.current) return;
+
+    deletingRef.current = true;
+    setIsDeleting(true);
+
+    try {
+      await apiFetch<{ message?: string }>(`/crops/${crop._id}`, {
+        method: "DELETE",
+      });
+
+      toast.success("Crop deleted successfully.");
+      onClose();
+      await onDeleted();
+    } catch (caughtError) {
+      // Shows the server message, e.g. when a batch is still using this crop.
+      toast.danger(
+        caughtError instanceof Error && caughtError.message
+          ? caughtError.message
+          : "Could not delete the crop. Please try again.",
+      );
+      // Keep the modal open so the admin can cancel or try again.
+    } finally {
+      deletingRef.current = false;
+      setIsDeleting(false);
+    }
+  }
+
+  return (
+    <Modal>
+      <Modal.Backdrop
+        isOpen
+        onOpenChange={handleOpenChange}
+        isDismissable={!isDeleting}
+        isKeyboardDismissDisabled={isDeleting}
+        variant="blur"
+      >
+        <Modal.Container size="md" placement="center" scroll="inside">
+          <Modal.Dialog className="max-h-[calc(100dvh-2rem)] sm:max-w-md">
+            <Modal.CloseTrigger isDisabled={isDeleting} />
+
+            <Modal.Header>
+              <Modal.Icon className="bg-red-100 text-red-600">
+                <FiTrash2 className="size-5" aria-hidden />
+              </Modal.Icon>
+              <Modal.Heading>Delete this crop?</Modal.Heading>
+              <p className="text-sm leading-6 text-gray-500">
+                Crops that are used by one or more harvest batches cannot be
+                deleted.
+              </p>
+            </Modal.Header>
+
+            <Modal.Body>
+              <div className="rounded-xl border border-green-900/10 bg-green-50/60 p-3">
+                <div className="flex items-center gap-3">
+                  {/* Crop images can be any admin-entered URL, so next/image remote hosts are not configured. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={crop.image}
+                    alt={crop.name}
+                    width={48}
+                    height={48}
+                    className="size-12 shrink-0 rounded-lg border border-green-900/10 bg-white object-cover"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-green-950">
+                      {crop.name}
+                    </p>
+                    <p className="mt-0.5 text-xs text-gray-500">
+                      {crop.category} · {crop.season}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm leading-6 text-red-700">
+                <p className="font-semibold">This action cannot be undone.</p>
+                <p className="mt-1">
+                  Deleting{" "}
+                  <span className="font-semibold text-red-800">
+                    {crop.name}
+                  </span>{" "}
+                  permanently removes it from the crop list. It will no longer
+                  be available to admins or operators.
+                </p>
+              </div>
+            </Modal.Body>
+
+            <Modal.Footer className="flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                slot="close"
+                variant="secondary"
+                isDisabled={isDeleting}
+                className="w-full rounded-xl sm:w-auto"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={handleDelete}
+                isDisabled={isDeleting}
+                aria-busy={isDeleting}
+                className="w-full rounded-xl bg-red-600 text-white sm:w-auto"
+              >
+                {isDeleting ? (
+                  <>
+                    <FiLoader className="animate-spin" aria-hidden />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <FiTrash2 aria-hidden />
+                    Delete Crop
+                  </>
+                )}
+              </Button>
+            </Modal.Footer>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal>
   );
 }

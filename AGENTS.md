@@ -843,3 +843,111 @@ These instructions apply to the KrishiHaat project only, until the project is co
   - No automated test files were added; verification used a temporary script removed afterward. No visual pixel-diff regression.
 - **Suggested commit message:** `feat(dashboard): wire Add Crop image upload and create API`
 - **Recommended next phase:** Edit Crop modal and Activate/Deactivate/Delete confirmation dialogs using HeroUI Modal wired to the existing crop APIs (permanent rule #11), then final Harvest Batch schema and APIs.
+
+### Phase FS02.7.1 — Edit Crop Modal and API Integration (complete)
+
+- **Status:** Complete. Client-only phase (`krishi-haat-client`): enabled the Admin Manage Crops table's Edit button and added a HeroUI v3 Edit Crop Modal that pre-fills the selected crop, displays its current image with optional replacement (uploading only when a new image is chosen), submits changes via `apiFetch` `PATCH /crops/:id`, and handles validation, loading/duplicate-submit protection, toasts, and table refresh. No packages installed, no Express server files changed, and Activate/Deactivate/Delete remain disabled placeholders.
+- **Files created:**
+  - `src/components/dashboard/edit-crop-modal.tsx` — `"use client"` HeroUI Modal + form component. Props: `{ crop, onClose, onUpdated }` where `crop` supplies `_id`, `name`, `category`, `image`, `season`, `description?`.
+    - Pre-fills form state from the selected crop on mount (modal is keyed by `crop._id` in the table and unmounted on close, so every open starts from fresh crop data); displays the current crop image from `crop.image` with `"Current crop image"` and `"The current image will be kept unless you choose a new one."`.
+    - Reuses `validateImageFile`/`uploadImage` from `src/lib/upload-image.ts` and `CROP_CATEGORIES`; hidden file input `#editCropImage` (`accept="image/jpeg,image/png,image/webp"`) under label `"Choose a new crop image (optional)"` with `"JPG, PNG, or WebP up to 5 MB"`. Selecting a valid file shows a local blob preview, filename, `"New image ready to upload."`, and a `"Remove new image"` button that reverts to the current image. Invalid type/size shows the existing inline image error messages (`"Image must be a JPG, PNG, or WebP file."`, `"Image must be 5 MB or smaller."`) and keeps the current image. No upload happens on selection.
+    - Required validation for name, category, season, description uses the same inline `FieldError` pattern and messages as Add Crop; form `ref` sets `noValidate` so empty submits show inline errors instead of native browser popups.
+    - Submit (`handleSubmit`) uses `submittingRef` + `isSubmitting` duplicate-submit protection. If a new image is selected, calls `uploadImage(newImageFile)` once; builds PATCH body with trimmed `name`, `category`, `season`, `description`, and includes `image: uploadedUrl` **only** when a replacement image was chosen (otherwise `image` is omitted so the existing URL is preserved). Calls `apiFetch("/crops/" + crop._id, { method: "PATCH", body })`.
+    - Loading: submit shows `FiLoader` + `"Saving..."`; all fields/select/image input/Remove new image/Cancel/X are disabled; Escape/backdrop dismissal blocked; note shows `"Uploading image and saving changes..."` when a new image is uploading or `"Saving changes..."` otherwise.
+    - Success: `toast.success("Crop updated successfully.")`, closes the modal (`onClose()`, unmount resets state/preview and revokes object URL), then awaits `onUpdated()` to refresh the crop table.
+    - Failure (upload or PATCH): `toast.danger(message)` with the server/helper message; modal stays open with all edited values, selected category, and any new image preview preserved; submit re-enabled by `finally`. Closing via Cancel/X/Escape discards changes; reopening re-prefills from the crop row.
+    - Footer note: `"Changes are saved right away. The current image stays unless a new one is selected."`; actions: Cancel (`slot="close"`) and `"Save Changes"` (`FiEdit2`, `form="edit-crop-form"`).
+  - `AGENTS.md`, `PROJECT_REQUIREMENTS.md` — verified progress recorded.
+- **Files modified:**
+  - `src/components/dashboard/admin-crops.tsx` — imported `EditCropModal`, added `editingCrop` state, enabled the table Edit icon button (`onClick={() => setEditingCrop(crop)}`, removed `isDisabled`, added hover styling, kept `aria-label="Edit <name>"`), and conditionally renders `<EditCropModal key={editingCrop._id} crop={editingCrop} onClose={() => setEditingCrop(null)} onUpdated={loadCrops} />`. Activate/Deactivate and Delete buttons remain disabled placeholders.
+- **Testing performed:**
+  - Targeted ESLint on `edit-crop-modal.tsx` and `admin-crops.tsx`: passed; full-project `npx eslint`: 0 errors (1 pre-existing warning in `src/components/home/hero.tsx`); `npx tsc --noEmit`: passed; `npm run build`: passed with the route list unchanged (`ƒ /dashboard/admin/crops` present).
+  - Temporary headless Edge CDP test against the production build (`next start` on port 3100 with `BETTER_AUTH_URL=http://localhost:3000` to match the running backend's issuer/audience, and `--disable-web-security` for the port-3100 origin; temporary `b_fs0271_*` admin account whose role was set in MongoDB after JWT issuance, seeded `FS0271*` crops with a real ImgBB seed image): **46/46 checks passed**.
+    - Table: seeded crops loaded; Edit button enabled; Activate and Delete still disabled; no upload/PATCH on opening modal.
+    - Prefill/display: heading `"Edit crop"`, name/category/season/description prefilled; current crop image shown with correct `src`/`alt` and current-image helper text; `"Choose a new crop image (optional)"` present.
+    - Validation: clearing name/season/description and submitting shows all three inline errors with no requests; TXT replacement rejected inline while current image stays; >5 MB PNG rejected inline; no upload requests from invalid choices; valid PNG shows blob preview/filename/ready note/remove button; removing new image reverts to current image and clears file input.
+    - Close/reset: Cancel closes and reopening restores original prefilled values; Escape closes and reopens clean; X close trigger closes on mobile without saving; no extra PATCH from closing.
+    - Duplicate name (no new image): real backend `409` toast `"A crop with this name already exists."`; modal stays open preserving values (including changed category `Spice`) and current image; exactly one PATCH sent with no `image` field; no upload; both crops unchanged in MongoDB.
+    - API error (intercepted 500 delay): toast `"Could not update the crop."`; modal stays open with edited season/description preserved; one PATCH with no `image` field; no upload; crop unchanged in MongoDB.
+    - Successful edit without image replacement (intercepted delayed PATCH to observe loading): loading shows `"Saving..."`, disables fields/Cancel/submit with `"Saving changes..."`; Escape blocked; rapid `requestSubmit()` calls produced exactly one PATCH; modal closes; `GET /crops/all` refresh shows renamed/edited row with new category/season/description, Active chip, old name gone, original image URL preserved; PATCH body has no `image` field; exactly one PATCH and no upload; MongoDB updated with preserved `image`, untouched `isActive`/`createdAt`.
+    - Successful edit with optional image replacement: modal prefilled updated crop; new distinct valid PNG shows blob preview; submit uploads once to ImgBB and PATCH contains `image` equal to the new uploaded URL (different from original); modal closes; table refresh shows row with new image URL; other fields preserved in MongoDB; exactly one row.
+    - Mobile viewport (390×844): edit modal fits within viewport, no horizontal overflow, `"Save Changes"` visible.
+  - Cleanup: temporary `b_fs0271_*` users/sessions/accounts and `FS0271*` crops removed (0 leftovers; database back to 0 crops and 4 pre-existing users); temporary test script removed; test server on 3100 stopped; existing dev server on 3000 and backend on 5000 left untouched.
+- **Limitations / not implemented:**
+  - Replacement image is uploaded before PATCH; if PATCH then fails (duplicate name/API error), the uploaded ImgBB image is not deleted and resubmitting re-uploads it again. No ImgBB delete integration.
+  - The current image cannot be removed, only replaced; if a valid replacement is selected and PATCH fails, the new preview stays so the user can retry (still one upload only on next submit success path, but each retry re-uploads).
+  - ImgBB may return the same URL when identical image bytes are uploaded, so replacing with an identical image may not visibly change the URL.
+  - Activate/Deactivate and Delete remain disabled placeholders; no image cleanup on crop delete. No automated test files committed; no pixel-diff regression; test uploads created small temporary ImgBB images.
+- **Suggested commit message:** `feat(dashboard): add edit crop modal and update API integration`
+- **Recommended next phase:** Activate/Deactivate and Delete confirmation dialogs using HeroUI Modal wired to the existing crop APIs (permanent rule #11), then final Harvest Batch schema and APIs.
+
+### Phase FS02.7.2 — Activate and Deactivate Crop (complete)
+
+- **Status:** Complete. Client-only phase (`krishi-haat-client`): enabled the existing Admin Manage Crops Activate/Deactivate button and added one reusable HeroUI v3 confirmation modal (`CropStatusModal` inside `admin-crops.tsx`) for both actions, wired to `PATCH /crops/:id` with `{ isActive: !crop.isActive }` through `apiFetch`. No new files created, no packages installed, no Express server files changed, and Delete remains a disabled placeholder.
+- **Files modified:**
+  - `src/components/dashboard/admin-crops.tsx` — imported `Modal`, `toast`, `useRef`, `FiLoader`; added `statusCrop` state (`Crop | null`); enabled the table status button (`onClick={() => setStatusCrop(crop)}`), kept dynamic `aria-label` (`Deactivate <name>` when active, `Activate <name>` when inactive) and amber/green styling with hover states; conditionally renders `<CropStatusModal key={statusCrop._id} crop={statusCrop} onClose={() => setStatusCrop(null)} onUpdated={loadCrops} />`. Delete button remains disabled.
+  - `AGENTS.md`, `PROJECT_REQUIREMENTS.md` — verified progress recorded.
+- **Reusable `CropStatusModal` behavior:**
+  - One local component reused for both actions; action derived from `crop.isActive` (`Deactivate` when active, `Activate` when inactive) and update sends `{ isActive: !crop.isActive }`.
+  - HeroUI `Modal.Backdrop isOpen` with blur variant, centered `Modal.Container size="md"`, `Modal.Dialog sm:max-w-md`, `Modal.CloseTrigger`, `Modal.Icon` (`FiPower`, amber when deactivating / green when activating), heading `"Deactivate this crop?"` or `"Activate this crop?"`, and explanatory text:
+    - Deactivate: `"Inactive crops are hidden from the public crop list and cannot be used for new harvest batches."`
+    - Activate: `"Active crops are available in the public crop list and to verified operators when creating harvest batches."`
+  - Body shows a compact crop summary card (real crop image thumbnail with `alt={crop.name}`, crop name, category · season) and a confirmation sentence naming the crop: `"Are you sure you want to deactivate <name>? It will be marked as inactive right away."` / activate equivalent.
+  - Footer: Cancel (`slot="close"`, secondary) and confirm button (`FiPower` + `"Deactivate Crop"` / `"Activate Crop"`, amber for deactivate / green for activate). Cancel/X/Escape/backdrop-close simply call `onClose()` and send no API request.
+  - Loading/duplicate guard: `isSubmitting` state + `submittingRef`; while pending the confirm button shows `FiLoader` + `"Updating..."` with `aria-busy`, Cancel, X, Escape, and backdrop dismissal are disabled/blocked, and repeated clicks are ignored.
+  - Success: `toast.success("Crop deactivated successfully.")` or `"Crop activated successfully."`, closes the modal (`onClose()`), then awaits `onUpdated()` (`loadCrops`) to refresh the table.
+  - Failure: `toast.danger(message)` with the API/helper error message (fallback `"Could not update the crop status. Please try again."`); modal stays open and the confirm/Cancel buttons are re-enabled so the admin can retry.
+- **Testing performed:**
+  - Targeted ESLint on `admin-crops.tsx`: passed; `npx tsc --noEmit`: passed; `npm run build`: passed with route list unchanged (`ƒ /dashboard/admin/crops` present).
+  - Temporary headless Edge CDP test against the production build (`next start` on port 3100 with `BETTER_AUTH_URL=http://localhost:3000` to match the running backend's issuer/audience, `--disable-web-security` for the port-3100 origin; temporary `b_fs0272_*` admin account with role set in MongoDB after JWT issuance; two seeded crops via backend: one active, one inactive; seed image uploaded through the real ImgBB route): **37/37 checks passed**.
+    - Table: both seeded rows loaded; status buttons enabled with correct labels (`Deactivate` on active row, `Activate` on inactive row); no `Activate` on the active row and no `Deactivate` on the inactive row; Delete buttons remained disabled.
+    - Deactivate modal: opens without any PATCH; shows heading, consequence text, crop summary image/name/category/season, confirmation sentence, Cancel, and "Deactivate Crop".
+    - Cancel: closes modal, sends no API request, leaves crop active in MongoDB, and leaves the table row Active with the Deactivate button.
+    - Escape and X close trigger: close modal with no API request.
+    - API error (intercepted 500 with message `"Could not update the crop status."`): error toast shown; modal stays open with confirm/Cancel re-enabled; exactly one PATCH to `/crops/<id>` with body exactly `{ "isActive": false }`; crop remained active in MongoDB and table row stayed Active.
+    - Successful deactivation (intercepted delayed PATCH to observe loading): loading shows `"Updating..."`, confirm and Cancel disabled, Escape blocked, modal stays open; rapid repeated confirm clicks produced exactly one PATCH; success closes modal and shows toast `"Crop deactivated successfully."`; table re-fetched `GET /crops/all`, row now shows Inactive chip and enabled `Activate` button; exactly one PATCH with exact body `{ "isActive": false }`; MongoDB updated to `isActive: false` with other fields intact.
+    - Activate modal: shows heading, benefit text, crop summary, confirmation sentence, Cancel, and "Activate Crop"; no PATCH on open; successful activation closes modal, shows toast `"Crop activated successfully."`, refreshes table to show Active chip and `Deactivate` button, sends one PATCH with exact body `{ "isActive": true }`, and updates MongoDB to `isActive: true` with other fields intact.
+    - Reuse/inversion: reopening the same modal component for the same crop after activation shows Deactivate confirmation; Cancel sends no API request.
+    - Mobile 390×844: modal fits viewport with no horizontal overflow and visible action/Cancel buttons; Cancel closes with no request.
+    - No DELETE requests were sent; Delete remains untouched.
+  - Cleanup: temporary `b_fs0272_*` users/sessions/accounts and `FS0272*` crops removed (0 leftovers; database back to 0 crops and 4 pre-existing users); temporary test script removed; test server on 3100 stopped; existing dev server on 3000 and backend on 5000 left untouched.
+- **Limitations / not implemented:**
+  - Delete remains a disabled placeholder (backend guard exists; no HeroUI delete confirmation or `DELETE /crops/:id` call yet).
+  - No image cleanup on deactivate/delete (image URL stays in crop record / ImgBB).
+  - Confirm modal state is keyed by `crop._id`; after a status change the table refresh supplies new crop data. If a status change succeeds on the server but the follow-up `GET /crops/all` refresh fails, the existing table error/retry state handles reloading.
+  - No automated test files committed; no pixel-diff regression; test upload created a tiny temporary ImgBB image.
+- **Suggested commit message:** `feat(dashboard): wire crop activate/deactivate confirmation modal`
+- **Recommended next phase:** Delete Crop HeroUI confirmation dialog wired to `DELETE /crops/:id` (permanent rule #11, including the server's in-use 409 error toast), then final Harvest Batch schema and APIs.
+
+### Phase FS02.7.3 — Delete Crop Confirmation (complete)
+
+- **Status:** Complete. Client-only phase (`krishi-haat-client`): enabled the existing Admin Manage Crops Delete button and added a reusable HeroUI v3 delete confirmation modal (`CropDeleteModal` inside `admin-crops.tsx`) wired to `DELETE /crops/:id` via `apiFetch`. No new files created, no packages installed, no Express server files changed, and no image deletion implemented.
+- **Files modified:**
+  - `src/components/dashboard/admin-crops.tsx` — added `deletingCrop` state; enabled the table Delete icon button (`onClick={() => setDeletingCrop(crop)}`, removed `isDisabled`, added `hover:bg-red-100`, kept `aria-label="Delete <name>"` and red styling); conditionally renders `<CropDeleteModal key={deletingCrop._id} crop={deletingCrop} onClose={() => setDeletingCrop(null)} onDeleted={loadCrops} />`. The new local `CropDeleteModal` reuses the same structure as `CropStatusModal`.
+  - `AGENTS.md`, `PROJECT_REQUIREMENTS.md` — verified progress recorded.
+- **`CropDeleteModal` behavior:**
+  - HeroUI `Modal.Backdrop isOpen` (blur), centered `Modal.Container size="md"`, `Modal.Dialog sm:max-w-md`, `Modal.CloseTrigger`, red `Modal.Icon` with `FiTrash2`, heading `"Delete this crop?"`, and note `"Crops that are used by one or more harvest batches cannot be deleted."`
+  - Body shows the crop summary card (real crop image thumbnail, name, category · season) and a red permanent-deletion warning box: `"This action cannot be undone."` plus `"Deleting <name> permanently removes it from the crop list. It will no longer be available to admins or operators."`
+  - Footer: Cancel (`slot="close"`, secondary) and red confirm button (`FiTrash2` + `"Delete Crop"`). Cancel/X/Escape/backdrop-close simply call `onClose()` and send no API request.
+  - Loading/duplicate guard: `isDeleting` state + `deletingRef`; while pending the confirm button shows `FiLoader` + `"Deleting..."` with `aria-busy`, Cancel, X, Escape, and backdrop dismissal are disabled/blocked, and repeated clicks are ignored.
+  - Success: `toast.success("Crop deleted successfully.")`, modal closes (`onClose()`), then awaits `onDeleted()` (`loadCrops`) to refresh the table.
+  - Failure: `toast.danger(message)` with the API/server message (fallback `"Could not delete the crop. Please try again."`); modal stays open with buttons re-enabled so the admin can cancel or retry. The server's in-use guard surfaces its HTTP 409 message `"This crop cannot be deleted because one or more batches are using it."`.
+- **Testing performed:**
+  - Targeted ESLint on `admin-crops.tsx`: passed; `npx tsc --noEmit`: passed; `npm run build`: passed with route list unchanged (`ƒ /dashboard/admin/crops` present).
+  - Temporary headless Edge CDP test against the production build (`next start` on port 3100 with `BETTER_AUTH_URL=http://localhost:3000`, `--disable-web-security` for the port-3100 origin; temporary `b_fs0273_*` admin account plus a temporary verified operator account whose roles were set in MongoDB after JWT issuance; four seeded crops via backend `POST /crops` with a real ImgBB seed image; one real batch created for the operator via backend `POST /batches` with `cropName` of the in-use crop): **33/33 checks passed**.
+    - Table: all seeded rows loaded; Delete buttons enabled with correct aria-labels.
+    - Modal content: heading, permanent-deletion warning, batch-reference note, crop name/summary image, Cancel and "Delete Crop"; opening sent no DELETE.
+    - Cancel: closes modal, sends no DELETE request, crop remains in MongoDB and table.
+    - Escape and X close trigger: close modal with no DELETE request.
+    - Mobile 390×844: delete modal fits viewport with no horizontal overflow and visible Delete/Cancel buttons; Cancel makes no request.
+    - Real referenced-crop protection (HTTP 409 from running backend): danger toast shows exact server message `"This crop cannot be deleted because one or more batches are using it."`; modal stays open with Delete/Cancel re-enabled; exactly one DELETE to the crop id; crop remains in MongoDB and table.
+    - Intercepted API 500 (delayed): loading shows `"Deleting..."` with Delete/Cancel disabled; Escape blocked; rapid repeated clicks produced exactly one DELETE; error toast `"Could not delete the crop."`; modal stays open with buttons re-enabled; exactly one DELETE to the crop id with no request body; crop unchanged in MongoDB/table.
+    - Successful deletion (delayed real DELETE): loading shows `"Deleting..."` with actions disabled; duplicate click sends only one DELETE; modal closes; success toast `"Crop deleted successfully."`; table re-fetched `GET /crops/all` and the deleted row disappeared while other rows remained; exactly one DELETE to `/crops/<id>` with no body; crop removed from MongoDB; non-deleted crops still present.
+    - Final Cancel after deletion sent no additional DELETE request.
+  - Cleanup: temporary `b_fs0273_*` users/sessions/accounts, `FS0273*` crops, and the temporary batch removed (0 leftovers; database back to 0 crops, 0 batches, 4 pre-existing users); temporary test script removed; test server on 3100 stopped; existing dev server on 3000 and backend on 5000 left untouched.
+- **Limitations / not implemented:**
+  - No ImgBB image deletion: deleting a crop only removes the MongoDB crop document, not the uploaded image.
+  - If deletion succeeds on the server but the follow-up `GET /crops/all` refresh fails, the existing table error/retry state handles reloading.
+  - No automated test files committed; no pixel-diff regression; test upload created a tiny temporary ImgBB image.
+- **Suggested commit message:** `feat(dashboard): wire crop delete confirmation modal`
+- **Recommended next phase:** final Harvest Batch schema and APIs (cropId reference, active-crop rule, validation) or the next admin dashboard feature.

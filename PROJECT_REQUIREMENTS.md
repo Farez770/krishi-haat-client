@@ -29,7 +29,7 @@ working checklist, not a marketing document.
 | `[ ]` | Not started |
 | `[!]` | Deviation or decision needed (current implementation does not match the requirement) |
 
-**Last status review:** 2026-12-21 (updated after Phase FS02.6.2 verification — Add Crop now validates/upload the image via authenticated server-side ImgBB upload and creates crops with `POST /crops`, toasts, loading state, and table refresh).
+**Last status review:** 2026-12-21 (updated after Phase FS02.7.3 verification — Delete Crop wired through a HeroUI confirmation modal with permanent-deletion warning, loading state, 409/error toast handling, and table refresh; admin crop management UI now complete).
 Statuses must be re-verified before being changed.
 
 ---
@@ -116,7 +116,7 @@ These are hard requirements. Missing any of them can cost all marks.
   - `PATCH /crops/:id` — `verifyToken` + `verifyAdmin`, `200 { message: "Crop updated successfully.", crop }`; validates ObjectId (`400 "Invalid crop id."`), crop exists (`404 "Crop not found."`), only allowed fields `name`, `category`, `image`, `season`, `description`, `isActive` (unknown fields → `400`), at least one field required, same field validation as create, duplicate name → `409`; `isActive` activates/deactivates the crop; renaming updates legacy batches' `cropName`
   - `DELETE /crops/:id` — `verifyToken` + `verifyAdmin`, `200 { message: "Crop deleted successfully." }`; validates ObjectId (`400`) and existence (`404`); blocked with `409 "This crop cannot be deleted because one or more batches are using it."` when any batch references the crop by `cropId` (ObjectId or string) or by legacy `cropName`
 - `[x]` Startup wiring: `ensureCropIndexes()` runs after the initial MongoDB connection and before `app.listen(...)` in `krishi-haat-server/index.js`; if it fails, the server logs the error type, disconnects, exits non-zero, and does not listen
-- `[~]` Admin crop management UI (`/dashboard/admin/crops`) — FS02.5 implemented the read-only list UI (real `GET /crops/all` data, HeroUI Table + Active/Inactive Chips, loading/error/empty states); FS02.6.1 added the Add Crop HeroUI Modal UI; FS02.6.2 wired Add Crop fully (client image validation JPG/PNG/WebP ≤5 MB, authenticated server-side ImgBB upload with server-only `IMGBB_API_KEY`, `POST /crops` via `apiFetch`, loading/duplicate-submit guard, success/error toasts, reset+close+table refresh on success, preserve values on failure); Edit/Activate/Delete wiring are still pending
+- `[x]` Admin crop management UI (`/dashboard/admin/crops`) — FS02.5 implemented the read-only list UI (real `GET /crops/all` data, HeroUI Table + Active/Inactive Chips, loading/error/empty states); FS02.6.1/FS02.6.2 wired Add Crop fully (image validation, server-side ImgBB upload, `POST /crops`, toasts, reset+close+refresh); FS02.7.1 enabled Edit Crop (HeroUI Modal prefilled from crop, current image display, optional replacement upload, `PATCH /crops/:id` via `apiFetch`, validation, loading/duplicate-submit guard, toasts, close+refresh on success, preserve values on failure); FS02.7.2 enabled Activate/Deactivate through one reusable HeroUI confirmation modal (`PATCH /crops/:id` with `{ isActive: !crop.isActive }`, loading/duplicate guard, success/error toasts, close+refresh on success, cancel sends no request); FS02.7.3 enabled Delete through a HeroUI confirmation modal with permanent-deletion warning (`DELETE /crops/:id`, loading/duplicate guard, success toast + close + refresh, server error toast including 409 when a batch uses the crop, cancel sends no request)
 - `[ ]` Crop image upload endpoint — not part of CRUD phases; images are stored as validated URLs
 
 ## 3.3 `batches` — `[~]` transitional schema only
@@ -287,7 +287,7 @@ Required final fields:
 | My Batches | `/dashboard/operator/my-batches` | Operator | `[ ]` |
 | Batch Orders | `/dashboard/operator/my-batches/[id]` | Operator | `[ ]` |
 | Admin Dashboard | `/dashboard/admin` | Admin | `[~]` operator verification only, no analytics |
-| Manage Crops | `/dashboard/admin/crops` | Admin | `[~]` list UI with real data + states (FS02.5); Add Crop modal wired to ImgBB upload + `POST /crops` with refresh (FS02.6.2); Edit/Activate/Delete pending |
+| Manage Crops | `/dashboard/admin/crops` | Admin | `[x]` list UI with real data + states (FS02.5); Add Crop modal wired to ImgBB upload + `POST /crops` with refresh (FS02.6.2); Edit Crop modal wired to `PATCH /crops/:id` with optional image replacement + refresh (FS02.7.1); Activate/Deactivate wired through a reusable HeroUI confirmation modal with toasts + refresh (FS02.7.2); Delete wired through a HeroUI confirmation modal with permanent-deletion warning, 409/error toast, and refresh (FS02.7.3) |
 | Manage Users | `/dashboard/admin/users` | Admin | `[ ]` |
 | All Batches | `/dashboard/admin/batches` | Admin | `[ ]` |
 | Transactions | `/dashboard/admin/transactions` | Admin | `[ ]` |
@@ -458,9 +458,9 @@ Required final fields:
 
 - `[~]` Table: image, name, category, season, status (Active / Inactive) — FS02.5 implemented with HeroUI Table and Active/Inactive HeroUI Chips, populated from real `GET /crops/all` data (sorted by name, includes inactive crops) and refreshed after Add Crop success (FS02.6.2); page protected by `requireRole("admin", "/dashboard/admin/crops")`; heading, description, and an enabled functional "Add Crop" button (FS02.6.1/FS02.6.2)
 - `[x]` Add crop in a modal — FS02.6.1 built the HeroUI Modal UI (crop name, six-category HeroUI Select, season, description, image file) and FS02.6.2 completed it: client validates JPG/PNG/WebP and ≤5 MB, `src/lib/upload-image.ts` uploads to the admin-authenticated server route `POST /api/uploads/image` (keeps `IMGBB_API_KEY` server-only), then submits `POST /crops` via `apiFetch`; loading/duplicate-submit guard, HeroUI success/error toasts, close/reset/table refresh on success, modal stays open with values preserved on failure (verified 44/44 checks)
-- `[~]` Edit crop in a modal or page — not started (action button remains a disabled placeholder)
-- `[ ]` Activate / Deactivate — not implemented yet (disabled placeholders); backend `PATCH /crops/:id` supports `isActive`
-- `[ ]` Delete only when no batch uses it, otherwise error toast — backend guard is implemented (FS02.3); UI action button is a disabled placeholder
+- `[x]` Edit crop in a modal or page — FS02.7.1 implemented and verified the Edit Crop HeroUI Modal: prefilled name/category/season/description, displays current crop image, optional replacement image validation/upload (existing URL preserved when no new file selected), inline required validation, loading (`Saving...`) + duplicate-submit guard, HeroUI success/error toasts, `PATCH /crops/:id` via `apiFetch`, modal closes and table refreshes on success, form values/image preview preserved on failure (verified 46/46 checks)
+- `[x]` Activate / Deactivate — FS02.7.2 implemented and verified one reusable HeroUI confirmation modal (`CropStatusModal` in `admin-crops.tsx`) for both actions: shows crop name/summary and action-specific confirmation text, sends `PATCH /crops/:id` with `{ isActive: !crop.isActive }` via `apiFetch`, loading (`Updating...`) + duplicate-submit guard with dismissal blocked while saving, HeroUI success/error toasts, closes and refreshes the table on success, keeps modal open on failure, and Cancel/X/Escape send no request (verified 37/37 checks)
+- `[x]` Delete only when no batch uses it, otherwise error toast — FS02.7.3 implemented and verified the Delete Crop HeroUI confirmation modal: shows crop name, permanent-deletion warning, and batch-reference note; sends `DELETE /crops/:id` via `apiFetch`; loading (`Deleting...`) + duplicate-submit guard with dismissal blocked while saving; HeroUI success toast + close + table refresh on success; server error toast with the exact message including HTTP 409 `"This crop cannot be deleted because one or more batches are using it."`; modal stays open on failure and cancel sends no request (verified 33/33 checks)
 - `[x]` Loading, error (friendly message + Try Again), and empty states on `/dashboard/admin/crops` (verified in FS02.5)
 
 ## 14.3 `/dashboard/admin/users`
@@ -684,7 +684,7 @@ Required final fields:
 1. **Server foundation:** `/api` prefix migration (with frontend), final `batches` schema + public list/details API with server-side search/filter/sort/pagination (Challenges 1 & 3) — crop CRUD APIs complete (FS02.3).
 2. **Operator features:** my-batches list, edit/delete/status rules, batch orders list, operator stats aggregation.
 3. **Orders + Stripe:** order creation, Stripe checkout, webhooks/verification, payment pages, atomic no-overselling (Challenge 4), payment records.
-4. **Admin features:** crops CRUD (list UI done in FS02.5; Add Crop fully wired to ImgBB upload + `POST /crops` in FS02.6.2; Edit modal, Activate/Deactivate, Delete wiring remaining), users management, all batches, transactions, overview analytics + chart.
+4. **Admin features:** crops CRUD (list UI done in FS02.5; Add Crop fully wired to ImgBB upload + `POST /crops` in FS02.6.2; Edit Crop modal wired to `PATCH /crops/:id` with optional image replacement in FS02.7.1; Activate/Deactivate wired through one reusable HeroUI confirmation modal in FS02.7.2; Delete wired through a HeroUI confirmation modal with 409/error handling in FS02.7.3), users management, all batches, transactions, overview analytics + chart.
 5. **Shared profile:** `/dashboard/profile` with image upload.
 6. **Batch details + pre-order UI:** real data, order form, live price summary, role/sold-out guards.
 7. **AI:** `modules/ai` Gemini chat with real batch/crop context; wire the existing chat UI.
