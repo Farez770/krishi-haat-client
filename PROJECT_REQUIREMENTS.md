@@ -548,7 +548,7 @@ Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_RETURN_BASE_URL` o
 
 - `[x]` Official Stripe SDK installed on the server. Sandbox secrets are server-only.
 - `[ ]` Publishable key (if used) via client environment variable, never the secret key
-- `[~]` Checkout uses the full stored order amount in BDT minor units. Live sandbox verification is pending.
+- `[x]` Checkout uses the full stored order amount in BDT minor units. A real sandbox session was created and retrieved for the reported BDT 1,300 order without a webhook secret. A repeated Checkout request reused the session. Test-card payment remains pending.
 - `[ ]` Flow step 1: client calls protected `POST /api/orders` (or `/api/payment/init`)
 - `[x]` Flow step 2: server validates rules, calculates `totalAmount`, and saves order `pending`/`unpaid` with unique `tranId`.
 - `[x]` Server creates or reuses Checkout with trusted pricing, order metadata, and configured server URLs.

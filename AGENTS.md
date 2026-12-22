@@ -1664,3 +1664,8 @@ These instructions apply to the KrishiHaat project only, until the project is co
 ### My Batches action styles
 
 - Added consistent sizing and wrapping for the outlined Edit, amber Update Status, green View Orders, and red Delete actions. Existing handlers, modals and availability rules are unchanged. Targeted ESLint and the whitespace check passed.
+
+### Stripe Checkout compatibility
+
+- Stripe rejected the legacy Checkout payment method parameter. Checkout now sends `allowed_payment_method_types`. If an old idempotency key conflicts, the service first tries to recover the legacy result and uses a versioned key only when Stripe rejects the old parameter.
+- The real sandbox API created and retrieved the reported order's card-only Checkout Session for 130000 BDT minor units, with correct local return URLs and no webhook secret. Repeating the checkout reused the session. Server syntax and whitespace checks passed. No test card was charged.
