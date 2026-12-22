@@ -29,7 +29,7 @@ working checklist, not a marketing document.
 | `[ ]` | Not started |
 | `[!]` | Deviation or decision needed (current implementation does not match the requirement) |
 
-**Last status review** — 2026-12-22, after FS09 User Dashboard.
+**Last status review** — 2026-12-22, after FS10 Operator Dashboard.
 Statuses must be re-verified before being changed.
 
 ---
@@ -278,7 +278,7 @@ Required final fields:
 - `[x]` `DELETE /batches/:id` rejects deletion if stock has sold or any order refers to the batch. FS07 verified pending and confirmed order protection and the concurrent create/delete guard.
 - `[x]` A crop used by any batch cannot be deleted; Admin can only deactivate it — server returns `409 "This crop cannot be deleted because one or more batches are using it."` (checked by `cropId` and legacy `cropName`); UI shows the message in a danger toast and keeps the modal open; admin can deactivate via the separate Activate/Deactivate modal (FS02.3/FS02.7.2/FS02.7.3, reviewed FS02.9)
 - `[x]` Buyer order APIs return only the authenticated buyer's orders. The buyer dashboard UI is pending.
-- `[~]` Operators can view only their own batches (FS04.4 API and FS04.7 page). Access to those batches' orders is pending.
+- `[x]` Operators can view only their own batches and those batches' orders. The API checks ownership before returning buyer information.
 
 ---
 
@@ -322,7 +322,7 @@ Required final fields:
 | Operator Dashboard | `/dashboard/operator` | Operator | `[~]` static overview + verification banner |
 | Add Batch | `/dashboard/operator/add-batch` | Operator | `[x]` FS04.6.1 |
 | My Batches | `/dashboard/operator/my-batches` | Operator | `[x]` FS04.7 |
-| Batch Orders | `/dashboard/operator/my-batches/[id]` | Operator | `[ ]` |
+| Batch Orders | `/dashboard/operator/my-batches/[id]` | Operator | `[x]` owned batch orders and summary |
 | Admin Dashboard | `/dashboard/admin` | Admin | `[~]` placeholder overview only: FS03.7 removed the old pending-operator verification UI and added a pointer card linking to Manage Users; analytics stats and chart still pending |
 | Manage Crops | `/dashboard/admin/crops` | Admin | `[x]` list UI with real data + states (FS02.5); Add Crop modal wired to ImgBB upload + `POST /crops` with refresh (FS02.6.2); Edit Crop modal wired to `PATCH /crops/:id` with optional image replacement + refresh (FS02.7.1); Activate/Deactivate wired through a reusable HeroUI confirmation modal with toasts + refresh (FS02.7.2); Delete wired through a HeroUI confirmation modal with permanent-deletion warning, 409/error toast, and refresh (FS02.7.3) |
 | Manage Users | `/dashboard/admin/users` | Admin | `[x]` page + real `GET /admin/users` table with loading/error/empty states (FS03.4, 51/51 checks): photo/initials avatar, name, email, role chip, district, joined date, operator farm/phone and verification chip; role filter HeroUI Select (FS03.5, 16/16 checks): All Roles/User/Operator/Admin, default All Roles, fetches `/admin/users` or `/admin/users?role=...`; Verify/Unverify actions through one reusable HeroUI confirmation modal (FS03.6, 16/16 checks): `PATCH /admin/users/:id/verify` / `/unverify`, loading + duplicate-submit guard, success/danger toasts, table refresh preserving the selected filter, modal stays open on failure; FS03.7 final review complete (old overview UI + legacy endpoints removed, this page/API unchanged) |
@@ -454,7 +454,7 @@ Required final fields:
 ## 13.1 `/dashboard/operator` (Overview)
 
 - `[x]` Verification banner when not verified
-- `[ ]` Stats via aggregation: Total Batches, Open Batches, Total Kg Sold, Total Revenue (sum of valid payments for this operator's batches)
+- `[x]` `GET /operator/stats` aggregates Total Batches, Open Batches, Total Orders, Total Kg Sold, and Total Revenue. Revenue is the sum of VALID payments for owned batches and is shown as gross revenue.
 
 ## 13.2 `/dashboard/operator/add-batch`
 
@@ -476,13 +476,13 @@ Required final fields:
 - `[x]` FS04.9 Delete opens a HeroUI confirmation and calls `DELETE /batches/:id`. Sold batches have Delete disabled. API rejections, including linked orders, keep the confirmation open.
 - `[x]` Backend status API ready: `PATCH /batches/:id/status` (FS04.5.2, verified 20/20 checks) — owner-only from fresh `req.user`, accepts only `status`, enforces `open → dispatched`, `open → cancelled`, `dispatched → delivered`, rejects final/invalid transitions atomically, updates only `status`
 - `[x]` FS04.9 Update Status confirms the allowed transitions through a HeroUI modal and calls `PATCH /batches/:id/status`. Delivered and cancelled batches have Update Status disabled. Both action modals guard duplicate submits, show toasts, and refresh the table after success.
-- `[ ]` View Orders remains disabled until the batch order list is implemented.
+- `[x]` View Orders opens the owned batch's order page.
 - `[x]` FS04.10 reviewed verified-operator creation, owned listing, open-only edits, and the new delete and status actions against this checklist. Prior verification covers creation, listing, and editing. New live checks cover the three transitions, sold-stock and final-status restrictions, duplicate-submit prevention, delete success, and stale-stock rejection. Later FS07 and FS08 added confirmed-order protection, order-status synchronization, Stripe refund handling, and concurrency-safe stock editing.
 
 ## 13.4 `/dashboard/operator/my-batches/[id]` (Batch Orders)
 
-- `[ ]` Buyer list: name, phone, delivery district, address, kg, amount, order status, payment status
-- `[ ]` Summary: total orders, total kg sold, kg left, revenue for this batch
+- `[x]` `GET /batches/:id/orders` returns only the owning operator's batch orders, with buyer name and phone, delivery district and address, kg, amount, order status, and payment status.
+- `[x]` The responsive page shows total orders, kg sold, kg left, and gross revenue from VALID payments. Loading, errors, and empty results are handled.
 
 ---
 

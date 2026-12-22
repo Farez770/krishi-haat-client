@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Chip, Label, ListBox, Modal, Select, Spinner, Table, toast } from "@heroui/react";
 import { FiEdit2, FiPackage, FiRefreshCw, FiTrash2, FiTruck } from "react-icons/fi";
@@ -153,7 +155,12 @@ export default function MyBatches({ canUploadImage }: { canUploadImage: boolean 
                           >
                             Update Status
                           </Button>
-                          <Button type="button" size="sm" variant="ghost" isDisabled>View Orders</Button>
+                          <Link
+                            href={`/dashboard/operator/my-batches/${batch._id}`}
+                            className="inline-flex items-center rounded-lg px-3 text-sm font-medium text-green-800 hover:bg-green-50"
+                          >
+                            View Orders
+                          </Link>
                           <Button
                             type="button"
                             size="sm"

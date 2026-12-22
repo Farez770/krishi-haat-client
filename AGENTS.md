@@ -1587,3 +1587,10 @@ These instructions apply to the KrishiHaat project only, until the project is co
 - The dashboard includes four statistics, order cards on mobile, responsive tables, status filters and badges, eligible Pay Now or Retry, and a Payment History sidebar link.
 - Local development can use a Stripe test key without a webhook secret. The authenticated return status endpoint retrieves only the stored Session for the buyer's order and reuses the existing verified fulfillment transaction. Webhook signature verification still requires the signing secret, and production Checkout still requires both secrets.
 - Targeted ESLint, TypeScript, and MongoDB smoke tests with mocked Stripe passed for ownership, aggregation totals, eligibility, missing-secret webhook rejection, amount mismatch rejection, and concurrent return fulfillment. Live Stripe testing remains deferred to deployment.
+
+### FS10 — Operator Dashboard (complete)
+
+- Operator-only `GET /operator/stats` aggregates owned batches, open batches, orders, sold kilograms, and gross revenue from VALID payments. Sold stock is calculated as total minus available stock.
+- `GET /batches/:id/orders` checks ownership and returns the batch summary and required order and delivery fields. Verified and unverified operators can read owned data. The verification warning, verified-only creation, and status synchronization remain in place.
+- The operator overview uses real metrics. My Batches links to the responsive Batch Orders table with stock and revenue summary, status badges, and loading, error, and empty states.
+- A live MongoDB smoke test verified operator-only access, ownership isolation, unverified access and creation restrictions, VALID-only revenue, empty batches, and status synchronization. Temporary fixtures were removed.

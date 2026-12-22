@@ -3,16 +3,15 @@ import {
   FiAlertTriangle,
   FiCheckCircle,
   FiClock,
-  FiPackage,
   FiPlus,
 } from "react-icons/fi";
-import { requireRole, type AppUser } from "@/lib/auth-server";
+import { requireRole } from "@/lib/auth-server";
+import { OperatorStats } from "@/components/dashboard/operator-dashboard";
 
 export const instant = false;
 
 export default async function OperatorDashboardPage() {
-  const session = await requireRole("operator", "/dashboard/operator");
-  const user = session.user as AppUser;
+  const { user } = await requireRole("operator", "/dashboard/operator");
   const isVerified = Boolean(user.isVerified);
 
   return (
@@ -63,45 +62,7 @@ export default async function OperatorDashboardPage() {
         </div>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-green-900/10 bg-white p-5 shadow-sm">
-          <span className="grid size-10 place-items-center rounded-xl bg-green-100 text-green-800">
-            <FiPackage className="size-5" />
-          </span>
-          <h2 className="mt-4 text-sm font-semibold text-green-950">
-            My harvest batches
-          </h2>
-          <p className="mt-1 text-sm leading-6 text-gray-500">
-            You have not created any batches yet.
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-green-900/10 bg-white p-5 shadow-sm">
-          <span className="grid size-10 place-items-center rounded-xl bg-green-100 text-green-800">
-            <FiClock className="size-5" />
-          </span>
-          <h2 className="mt-4 text-sm font-semibold text-green-950">
-            Pre-orders received
-          </h2>
-          <p className="mt-1 text-sm leading-6 text-gray-500">
-            Buyer pre-orders will appear here.
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-green-900/10 bg-white p-5 shadow-sm">
-          <span className="grid size-10 place-items-center rounded-xl bg-green-100 text-green-800">
-            <FiCheckCircle className="size-5" />
-          </span>
-          <h2 className="mt-4 text-sm font-semibold text-green-950">
-            Account status
-          </h2>
-          <p className="mt-1 text-sm leading-6 text-gray-500">
-            {isVerified
-              ? "Your account is verified. You can create batches now."
-              : "Waiting for an admin to verify your account."}
-          </p>
-        </div>
-      </div>
+      <OperatorStats />
 
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-green-900/10 bg-white p-6 shadow-sm">
         <div>
