@@ -1548,3 +1548,16 @@ These instructions apply to the KrishiHaat project only, until the project is co
 - Home renders live `GET /batches/latest` results through the shared animated card. The replaced public batch mock files were removed. Backend code was untouched.
 - Targeted ESLint, TypeScript, `npm run build`, and a live browser smoke test passed. The smoke test covered listing pagination, URL search, sort and filter resets, sold-out visibility, empty/error/retry, six Home cards, details, not-found, login return URLs, and buyer/operator/sold-out/expired eligibility. Temporary fixtures were removed. The production build required network access for the existing Google Fonts.
 - The pre-order form, Orders, payments, the coordinated `/api` prefix migration, and public query indexes remain pending.
+
+### FS07 — Order Model and Pre-order APIs (backend complete)
+
+- The `orders` module defines the order schema and serves authenticated buyers through `POST /orders`, `GET /orders/my-orders`, and `GET /orders/:id`. The server uses the authenticated buyer ID for ownership and stores buyer and batch snapshots. It validates the batch and delivery fields, computes the total from stored pricing, and creates a `pending`/`unpaid` order with a unique transaction ID. Order creation leaves stock unchanged.
+- Batch deletion preserves the sold-stock guard and also blocks any linked order. MongoDB transactions couple order insertion with the internal batch revision increment. Deletion matches the revision read before checking orders. Production MongoDB must support transactions through a replica set or sharded cluster. Startup initializes the order transaction ID, batch, and buyer history indexes.
+- Syntax checks and live MongoDB API checks passed for buyer-only access, ownership, invalid input, pricing and identity spoofing resistance, unchanged stock, pending/confirmed order deletion protection, and the order-create/delete race. Temporary fixtures were removed.
+- Pending orders do not reserve stock and may compete for the same stock. FS08 still needs Stripe verification, payment records, atomic stock deduction, concurrency-safe batch editing, order-status synchronization, and refunds. Client order forms and views remain pending.
+
+### FS07 — Pre-order Form and Order Integration (frontend complete)
+
+- Batch Details opens a responsive HeroUI form for eligible authenticated buyers and preserves the guest login return URL and eligibility restrictions. The form prefills contact and delivery fields, displays buyer identity read-only, validates whole kilograms against stock and minimum order, and shows an estimated BDT total.
+- The form sends only batch ID, quantity, buyer phone, delivery district, and delivery address to `POST /orders`. It guards duplicate submissions, shows success and error toasts, and preserves inputs after failure. Confirmation uses the saved order's quantity, pricing, total, and statuses. Pay Now remains disabled for FS08.
+- Targeted ESLint, TypeScript, and a live browser smoke test passed. The smoke test verified prefill, invalid quantity, the price estimate, recovery after a simulated failure, duplicate prevention, a real saved order, and unchanged stock. Temporary records were removed. Buyer order history and Stripe payments remain pending.

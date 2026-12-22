@@ -6,6 +6,7 @@ import { Alert, Button, Chip } from "@heroui/react";
 import { FiArrowLeft, FiMapPin, FiShoppingBag } from "react-icons/fi";
 import { PublicApiError, publicApiFetch } from "@/lib/api";
 import { getCurrentUser } from "@/lib/auth-server";
+import PreorderForm from "@/components/batches/preorder-form";
 import type { PublicHarvestBatch } from "@/types/batch";
 
 export const instant = false;
@@ -68,8 +69,10 @@ export default async function BatchDetailsPage({ params }: { params: Promise<{ i
     preorderMessage = "This batch is sold out.";
   } else if (harvestDate.getTime() <= requestTime) {
     preorderMessage = "The harvest date has passed.";
-  } else if (user?.role === "operator" || user?.role === "admin") {
+  } else if (user && (user.role ?? "user") !== "user") {
     preorderMessage = "Only buyers can place orders.";
+  } else if (Math.ceil(batch.minOrderKg) > Math.floor(batch.availableKg)) {
+    preorderMessage = "There is not enough stock for a minimum order.";
   }
 
   const details = [
@@ -149,13 +152,25 @@ export default async function BatchDetailsPage({ params }: { params: Promise<{ i
               >
                 <FiShoppingBag aria-hidden /> Pre-order Now
               </Link>
+            ) : !preorderMessage && user ? (
+              <PreorderForm
+                key={batch._id}
+                batch={batch}
+                buyer={{
+                  name: user.name,
+                  email: user.email,
+                  phone: user.phone,
+                  district: user.district,
+                  address: user.address,
+                }}
+              />
             ) : (
               <>
                 <Button type="button" isDisabled aria-describedby="preorder-message" className="min-h-11">
                   <FiShoppingBag aria-hidden /> Pre-order Now
                 </Button>
                 <p id="preorder-message" className="mt-2 text-sm text-gray-600">
-                  {preorderMessage || "Online pre-orders are coming soon."}
+                  {preorderMessage}
                 </p>
               </>
             )}
