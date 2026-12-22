@@ -130,3 +130,15 @@
     @apply font-sans;
   }
 }
+
+:where(button, a[href], summary, select, [role="button"], [role="menuitem"], [role="option"], input:is([type="button"], [type="submit"], [type="reset"], [type="file"], [type="checkbox"], [type="radio"]), label:has(:is([type="checkbox"], [type="radio"]))) {
+  cursor: pointer;
+}
+
+:where(:disabled, [aria-disabled="true"], [data-disabled], label:has(:is([type="checkbox"], [type="radio"]):disabled)) {
+  cursor: not-allowed;
+}
+
+:where(button:disabled, input:is([type="button"], [type="submit"], [type="reset"]):disabled) {
+  pointer-events: auto;
+}

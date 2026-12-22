@@ -1635,3 +1635,9 @@ These instructions apply to the KrishiHaat project only, until the project is co
 - Improved contrast, text size and spacing in the public pages and dashboard components while preserving existing layouts and actions.
 - My Profile uses the shared photo picker with a centered 128–144px HeroUI avatar and photo controls underneath. Photo selection, validation, removal and saving use the existing behavior.
 - The production build and TypeScript passed. Targeted ESLint had no errors and reported one existing unused suppression in the homepage hero. Full device verification remains manual.
+
+### Logout and button cursors
+
+- The dashboard and public profile menus use a single HeroUI trigger each. Logout loading starts only in the logout action and resets on every outcome. Registration loading remains local to the registration form.
+- Shared cursor rules cover interactive and disabled controls.
+- Browser smoke verified buyer registration, the first dashboard and public menu labels, and dashboard logout with a delayed sign-out response. Operator and admin use the same topbar. Targeted ESLint and the production build with TypeScript passed.

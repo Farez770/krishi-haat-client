@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Popover, toast } from "@heroui/react";
-import { ChevronDown, LayoutDashboard, LogOut } from "lucide-react";
+import { ChevronDown, LayoutDashboard, Loader, LogOut } from "lucide-react";
 import ProfileAvatar from "@/components/profile-avatar";
 import { authClient } from "@/lib/auth-client";
 import { clearJwtTokenCookie } from "@/lib/jwt-cookie";
@@ -30,11 +31,14 @@ function dashboardPath(role?: AuthUser["role"]) {
 
 export default function AuthBtn() {
   const router = useRouter();
+  const [loggingOut, setLoggingOut] = useState(false);
   // Read the user from the JWT cookie (no session call needed).
   const { user: jwtUser } = useJwtUser();
   const user = jwtUser as AuthUser | null;
 
   async function logout() {
+    if (loggingOut) return;
+    setLoggingOut(true);
     try {
       const { error } = await authClient.signOut();
       if (error) throw new Error(error.message || "Could not log out.");
@@ -44,6 +48,8 @@ export default function AuthBtn() {
       router.refresh();
     } catch (error) {
       toast.danger(error instanceof Error ? error.message : "Could not log out.");
+    } finally {
+      setLoggingOut(false);
     }
   }
 
@@ -70,15 +76,13 @@ export default function AuthBtn() {
 
   return (
     <Popover>
-      <Popover.Trigger>
-        <button
-          type="button"
-          aria-label="Open profile menu"
+      <Popover.Trigger aria-label="Open profile menu">
+        <span
           className="flex items-center gap-2 rounded-full border border-green-700 bg-white p-1 pr-2 transition hover:bg-green-50"
         >
           <ProfileAvatar image={user.image} name={user.name} size="sm" />
           <ChevronDown className="size-4 text-green-700" />
-        </button>
+        </span>
       </Popover.Trigger>
 
       <Popover.Content
@@ -116,10 +120,11 @@ export default function AuthBtn() {
         <button
           type="button"
           onClick={logout}
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
+          disabled={loggingOut}
+          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
         >
-          <LogOut className="size-4" />
-          Logout
+          {loggingOut ? <Loader className="size-4 animate-spin" aria-hidden /> : <LogOut className="size-4" aria-hidden />}
+          {loggingOut ? "Logging out..." : "Logout"}
         </button>
       </Popover.Content>
     </Popover>

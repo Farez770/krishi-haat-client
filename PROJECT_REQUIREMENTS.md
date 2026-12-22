@@ -797,3 +797,5 @@ The final checks passed for the Next.js production build, standalone TypeScript,
 Homepage follow-up. The latest harvest feed explicitly waits for request-time rendering inside its existing Suspense boundary. The development homepage returned 200 with live batch cards and no reported prerender error. Targeted ESLint, TypeScript and the production build passed.
 
 Final UI polish. Improved secondary text contrast, image-caption legibility, and spacing in the existing public and dashboard layouts. My Profile uses a centered 128–144px avatar above the existing photo controls. The production build and TypeScript passed. Targeted ESLint reported one existing unused suppression in the homepage hero. A full browser review across devices is still pending.
+
+Logout follow-up. Buyer registration and redirect, idle Logout in the dashboard and public menus, and pending state after a real logout click were checked in a browser. All dashboard roles share this control. Enabled and disabled logout cursors were verified in the same flow.

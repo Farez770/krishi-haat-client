@@ -55,7 +55,6 @@ export default function DashboardTopbar({
       const { error } = await authClient.signOut();
 
       if (error) {
-        setLoggingOut(false);
         toast.danger(error.message || "Could not log out. Please try again.");
         return;
       }
@@ -66,8 +65,9 @@ export default function DashboardTopbar({
       router.push("/");
       router.refresh();
     } catch {
-      setLoggingOut(false);
       toast.danger("Could not log out. Please try again.");
+    } finally {
+      setLoggingOut(false);
     }
   }
 
@@ -92,10 +92,8 @@ export default function DashboardTopbar({
         <Popover isOpen={menuOpen} onOpenChange={setMenuOpen}>
           {/* HeroUI wraps the trigger in a div; min-w-0 lets that wrapper
               shrink on narrow screens so the profile button can truncate. */}
-          <Popover.Trigger className="min-w-0">
-            <button
-              type="button"
-              aria-label="Open profile menu"
+          <Popover.Trigger className="min-w-0" aria-label="Open profile menu">
+            <span
               className="flex w-full max-w-[12rem] min-w-0 items-center gap-2 rounded-full border border-green-900/10 bg-white py-1 pr-2 pl-1 text-left shadow-sm transition hover:border-green-300 hover:bg-green-50 sm:max-w-xs sm:gap-2.5 sm:pr-3"
             >
               <ProfileAvatar image={image} name={name} size="sm" />
@@ -113,7 +111,7 @@ export default function DashboardTopbar({
                 }`}
                 aria-hidden
               />
-            </button>
+            </span>
           </Popover.Trigger>
 
           <Popover.Content
