@@ -27,10 +27,7 @@ export default async function DashboardLayout({
 
   return (
     <SidebarProvider className="min-h-screen w-full bg-[#f7f3e8]">
-      <DashboardSidebar
-        role={role}
-        isVerified={Boolean(session.user.isVerified)}
-      />
+      <DashboardSidebar role={role} />
       <SidebarInset className="min-w-0 bg-[#f7f3e8]">
         <DashboardTopbar
           name={session.user.name}

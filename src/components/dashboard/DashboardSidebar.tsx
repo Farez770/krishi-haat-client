@@ -38,7 +38,6 @@ export type DashboardRole = "user" | "operator" | "admin";
 
 type DashboardSidebarProps = {
   role: DashboardRole;
-  isVerified?: boolean;
 };
 
 type NavItem = {
@@ -46,7 +45,6 @@ type NavItem = {
   href?: string;
   icon: IconType;
   disabled?: boolean;
-  requiresVerification?: boolean;
 };
 
 // Items without an href are pages that do not exist yet, so they render disabled.
@@ -62,7 +60,6 @@ const roleNavItems: Record<DashboardRole, NavItem[]> = {
       label: "Add Batch",
       href: "/dashboard/operator/add-batch",
       icon: FiPlus,
-      requiresVerification: true,
     },
     { label: "My Batches", href: "/dashboard/operator/my-batches", icon: FiPackage },
   ],
@@ -83,23 +80,12 @@ const accountNavItems: NavItem[] = [
 const menuItemClass =
   "h-9 rounded-lg px-2.5 text-sm font-medium text-green-950/80 hover:bg-green-100 hover:text-green-950 data-active:bg-green-200 data-active:font-medium data-active:text-green-950 data-active:hover:bg-green-200 [&_svg]:text-green-700 data-active:[&_svg]:text-current";
 
-function getNavItems(role: DashboardRole, isVerified: boolean): NavItem[] {
-  const roleItems = roleNavItems[role].map((item) =>
-    item.requiresVerification && !isVerified
-      ? { ...item, disabled: true }
-      : item,
-  );
-
-  return [...roleItems, ...accountNavItems];
-}
-
 export default function DashboardSidebar({
   role,
-  isVerified = false,
 }: DashboardSidebarProps) {
   const pathname = usePathname();
   const { isMobile, setOpenMobile, state } = useSidebar();
-  const navItems = getNavItems(role, isVerified);
+  const navItems = [...roleNavItems[role], ...accountNavItems];
 
   function handleNavClick() {
     if (isMobile) setOpenMobile(false);

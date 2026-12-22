@@ -2,10 +2,24 @@
 
 import Link from "next/link";
 import { Chip, Table } from "@heroui/react";
-import { FiArrowLeft, FiBarChart2 } from "react-icons/fi";
+import { FiAlertTriangle, FiArrowLeft, FiBarChart2 } from "react-icons/fi";
 import { BuyerData as DashboardData, money } from "@/components/dashboard/buyer-dashboard";
 
 type Metric = [label: string, value: string | number];
+
+export function OperatorVerificationWarning() {
+  return (
+    <div className="flex items-start gap-3 rounded-2xl border-2 border-amber-600 bg-amber-100 p-5 text-amber-950 sm:p-6">
+      <FiAlertTriangle className="mt-0.5 size-6 shrink-0 text-amber-900" aria-hidden />
+      <div>
+        <h2 className="text-lg font-bold">Account Verification Required</h2>
+        <p className="mt-1 text-sm leading-6">
+          Your operator account is awaiting admin approval. An admin must verify your account before you can create harvest batches.
+        </p>
+      </div>
+    </div>
+  );
+}
 
 function Metrics({ values }: { values: Metric[] }) {
   return (

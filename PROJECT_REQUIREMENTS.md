@@ -29,7 +29,7 @@ working checklist, not a marketing document.
 | `[ ]` | Not started |
 | `[!]` | Deviation or decision needed (current implementation does not match the requirement) |
 
-**Last status review** — 2026-12-22, final UI polish.
+**Last status review** — 2026-12-23, operator verification UI.
 Statuses must be re-verified before being changed.
 
 ---
@@ -801,3 +801,5 @@ Final UI polish. Improved secondary text contrast, image-caption legibility, and
 Logout follow-up. Buyer registration and redirect, idle Logout in the dashboard and public menus, and pending state after a real logout click were checked in a browser. All dashboard roles share this control. Enabled and disabled logout cursors were verified in the same flow.
 
 Contrast follow-up. HeroUI's muted text token is separate from the muted surface color. Shared field, action, focus and status colors were adjusted. The Add Crop modal's computed placeholder, Cancel text and close icon contrast ratios were 7.56:1, 7.78:1 and 6.46:1. Its field border measured 4.10:1. The category dropdown, focus ring and modal fit at 390px were checked in the browser.
+
+Operator verification follow-up. Add Batch navigation is available to unverified operators. The route and overview show the same verification warning, and only verified operators reach the existing form. A temporary operator verified both route states.

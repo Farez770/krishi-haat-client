@@ -1646,3 +1646,8 @@ These instructions apply to the KrishiHaat project only, until the project is co
 
 - Separated HeroUI's muted text from the app's muted surfaces. Set readable shared field, accent, default action, status and focus colors, and reused the field border and focus tokens on native controls.
 - Verified the rendered Add Crop modal on desktop and at 390px, including contrast, focus and the category dropdown. Targeted ESLint, the production build with TypeScript and the whitespace check passed.
+
+### Operator verification UI
+
+- Reused the same amber warning on the operator overview and Add Batch page. Sidebar and overview links remain available while approval is pending.
+- A temporary operator confirmed the warning-only state and then the verified form entry. Targeted ESLint and TypeScript passed.

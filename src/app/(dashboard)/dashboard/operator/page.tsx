@@ -1,12 +1,11 @@
 import Link from "next/link";
 import {
-  FiAlertTriangle,
   FiCheckCircle,
   FiClock,
   FiPlus,
 } from "react-icons/fi";
 import { requireRole } from "@/lib/auth-server";
-import { OperatorStats } from "@/components/dashboard/operator-dashboard";
+import { OperatorStats, OperatorVerificationWarning } from "@/components/dashboard/operator-dashboard";
 
 export const instant = false;
 
@@ -49,18 +48,7 @@ export default async function OperatorDashboardPage() {
         </div>
       </div>
 
-      {!isVerified ? (
-        <div className="flex items-start gap-3 rounded-2xl border border-yellow-300 bg-yellow-50 p-5 text-yellow-950">
-          <FiAlertTriangle className="mt-0.5 size-5 shrink-0" />
-          <div>
-            <h2 className="text-sm font-semibold">Verification pending</h2>
-            <p className="mt-1 text-sm leading-6">
-              Your account is waiting for admin verification. You can create
-              batches after you are verified.
-            </p>
-          </div>
-        </div>
-      ) : null}
+      {!isVerified && <OperatorVerificationWarning />}
 
       <OperatorStats />
 
@@ -74,25 +62,13 @@ export default async function OperatorDashboardPage() {
           </p>
         </div>
 
-        {isVerified ? (
-          <Link
-            href="/dashboard/operator/add-batch"
-            className="inline-flex h-11 items-center gap-2 rounded-lg bg-green-800 px-5 text-sm font-semibold text-white transition hover:bg-green-900"
-          >
-            <FiPlus className="size-4" />
-            Add Batch
-          </Link>
-        ) : (
-          <button
-            type="button"
-            disabled
-            title="Your account must be verified by an admin first."
-            className="inline-flex h-11 cursor-not-allowed items-center gap-2 rounded-lg bg-gray-200 px-5 text-sm font-semibold text-gray-700"
-          >
-            <FiPlus className="size-4" />
-            Add Batch
-          </button>
-        )}
+        <Link
+          href="/dashboard/operator/add-batch"
+          className="inline-flex h-11 items-center gap-2 rounded-lg bg-green-800 px-5 text-sm font-semibold text-white transition hover:bg-green-900"
+        >
+          <FiPlus className="size-4" />
+          Add Batch
+        </Link>
       </div>
     </div>
   );
