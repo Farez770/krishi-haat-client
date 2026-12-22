@@ -1,16 +1,15 @@
 import Link from "next/link";
 import { FiArrowLeft } from "react-icons/fi";
 import AddBatchForm from "@/components/dashboard/add-batch-form";
-import { requireRole, type AppUser } from "@/lib/auth-server";
+import { requireRole } from "@/lib/auth-server";
 
 export const instant = false;
 
-export default async function NewBatchPage() {
-  const session = await requireRole(
+export default async function AddBatchPage() {
+  const { user } = await requireRole(
     "operator",
-    "/dashboard/operator/batches/new",
+    "/dashboard/operator/add-batch",
   );
-  const user = session.user as AppUser;
 
   // The Add Batch page is blocked until an admin verifies the operator.
   if (!user.isVerified) {
@@ -50,7 +49,11 @@ export default async function NewBatchPage() {
         </p>
       </div>
 
-      <AddBatchForm />
+      <AddBatchForm
+        operatorName={user.name}
+        operatorEmail={user.email}
+        farmName={user.farmName}
+      />
     </div>
   );
 }

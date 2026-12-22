@@ -1,14 +1,22 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth-server";
-
-const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+import { ALLOWED_IMAGE_TYPES, MAX_IMAGE_SIZE_BYTES } from "@/lib/upload-image";
 
 function jsonError(message: string, status: number) {
   return NextResponse.json({ message }, { status });
 }
 
 export async function POST(request: Request) {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    return jsonError("Please log in to continue.", 401);
+  }
+
+  if (user.role !== "admin" && !(user.role === "operator" && user.isVerified)) {
+    return jsonError("Only admins and verified operators can upload images.", 403);
+  }
+
   const apiKey = process.env.IMGBB_API_KEY;
 
   if (!apiKey) {
@@ -16,16 +24,6 @@ export async function POST(request: Request) {
       "Image upload is not configured. Add IMGBB_API_KEY to the server environment and restart the app.",
       500,
     );
-  }
-
-  const user = await getCurrentUser();
-
-  if (!user) {
-    return jsonError("Please log in to continue.", 401);
-  }
-
-  if (user.role !== "admin") {
-    return jsonError("Only admins can upload crop images.", 403);
   }
 
   let formData: FormData;
@@ -42,7 +40,7 @@ export async function POST(request: Request) {
     return jsonError("Please choose an image file.", 400);
   }
 
-  if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+  if (!ALLOWED_IMAGE_TYPES.some((type) => type === file.type)) {
     return jsonError("Image must be a JPG, PNG, or WebP file.", 400);
   }
 
@@ -60,7 +58,7 @@ export async function POST(request: Request) {
     uploadBody.append(
       "image",
       new Blob([bytes], { type: file.type }),
-      file.name || "crop-image",
+      file.name || "image",
     );
 
     const response = await fetch(

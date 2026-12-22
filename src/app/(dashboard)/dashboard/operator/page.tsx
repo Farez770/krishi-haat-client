@@ -115,7 +115,7 @@ export default async function OperatorDashboardPage() {
 
         {isVerified ? (
           <Link
-            href="/dashboard/operator/batches/new"
+            href="/dashboard/operator/add-batch"
             className="inline-flex h-11 items-center gap-2 rounded-lg bg-green-800 px-5 text-sm font-semibold text-white transition hover:bg-green-900"
           >
             <FiPlus className="size-4" />

@@ -29,7 +29,7 @@ working checklist, not a marketing document.
 | `[ ]` | Not started |
 | `[!]` | Deviation or decision needed (current implementation does not match the requirement) |
 
-**Last status review:** 2026-12-21 (updated after Phase FS03.7 final review — Admin User Management complete: old pending-operator verification UI removed from `/dashboard/admin` and replaced by a short pointer card linking to `/dashboard/admin/users`; legacy `GET /admin/operators/pending` and `PATCH /admin/operators/:id/verify` endpoints removed because no consumers remained; new Manage Users page and `/admin/users` APIs unchanged; verified 15/15 checks).
+**Last status review** — 2026-12-22, after FS04.6.3 Add Batch API Integration.
 Statuses must be re-verified before being changed.
 
 ---
@@ -92,7 +92,7 @@ These are hard requirements. Missing any of them can cost all marks.
 - `[x]` Model file: `krishi-haat-server/src/modules/users/user.model.js` (collection `user`, `versionKey: false`, `autoIndex: false`)
 - `[x]` Backend user-management APIs: `GET /admin/users` (FS03.2, 58/58 checks) — admin-only; all users sorted newest `createdAt`; optional `?role=user|operator|admin` (`400` for invalid filters); safe fields only; legacy missing role → `user` and missing `isVerified` → `false` including role filtering; returns `[]` when none match. `PATCH /admin/users/:id/verify` and `PATCH /admin/users/:id/unverify` (FS03.3, 55/55 checks) — admin-only via one shared helper; operator accounts only (`400` invalid id, `404` missing/non-operator); updates only `isVerified`; repeated calls idempotent; safe 10-field response (`{ message, operator }`). Legacy `GET /admin/operators/pending` and `PATCH /admin/operators/:id/verify` endpoints (and their controller/service code) removed in FS03.7 after the old admin-overview UI was deleted and no consumers remained. Manage Users page UI table/states done in FS03.4 (51/51 checks), role filter UI added in FS03.5 (16/16 checks), and Verify/Unverify actions wired through one reusable HeroUI confirmation modal in FS03.6 (16/16 checks: loading, duplicate-submit guard, toasts, table refresh preserving the selected role filter, modal stays open on failure); FS03.7 final review completed. BetterAuth hooks block client-side role/isVerified changes; `user` documents hold no password hashes
 - `[!]` No profile-update endpoint yet (needed by `/dashboard/profile`)
-- `[!]` No user profile image-upload flow yet (a server-side crop image upload route via ImgBB was added in FS02.6.2: `POST /api/uploads/image`, admin-only)
+- `[!]` No user profile image-upload flow yet. The shared ImgBB route `POST /api/uploads/image` serves admins and verified operators.
 
 ## 3.2 `crops` — `[x]` model + CRUD APIs complete (FS02.3)
 
@@ -118,46 +118,72 @@ These are hard requirements. Missing any of them can cost all marks.
   - `DELETE /crops/:id` — `verifyToken` + `verifyAdmin`, `200 { message: "Crop deleted successfully." }`; validates ObjectId (`400`) and existence (`404`); blocked with `409 "This crop cannot be deleted because one or more batches are using it."` when any batch references the crop by `cropId` (ObjectId or string) or by legacy `cropName`
 - `[x]` Startup wiring: `ensureCropIndexes()` runs after the initial MongoDB connection and before `app.listen(...)` in `krishi-haat-server/index.js`; if it fails, the server logs the error type, disconnects, exits non-zero, and does not listen
 - `[x]` Admin crop management UI (`/dashboard/admin/crops`) — FS02.5 implemented the read-only list UI (real `GET /crops/all` data, HeroUI Table + Active/Inactive Chips, loading/error/empty states); FS02.6.1/FS02.6.2 wired Add Crop fully (image validation, server-side ImgBB upload, `POST /crops`, toasts, reset+close+refresh); FS02.7.1 enabled Edit Crop (HeroUI Modal prefilled from crop, current image display, optional replacement upload, `PATCH /crops/:id` via `apiFetch`, validation, loading/duplicate-submit guard, toasts, close+refresh on success, preserve values on failure); FS02.7.2 enabled Activate/Deactivate through one reusable HeroUI confirmation modal (`PATCH /crops/:id` with `{ isActive: !crop.isActive }`, loading/duplicate guard, success/error toasts, close+refresh on success, cancel sends no request); FS02.7.3 enabled Delete through a HeroUI confirmation modal with permanent-deletion warning (`DELETE /crops/:id`, loading/duplicate guard, success toast + close + refresh, server error toast including 409 when a batch uses the crop, cancel sends no request)
-- `[x]` Crop image upload endpoint — `POST /api/uploads/image` (Next.js server route in `src/app/api/uploads/image/route.ts`, admin-only via `getCurrentUser()`, server-only `IMGBB_API_KEY`, JPG/PNG/WebP max 5 MB, returns `201 { url }`), wired into Add/Edit Crop modals via `src/lib/upload-image.ts` (verified FS02.6.2/FS02.7.1). Note: remote ImgBB images are not deleted when a crop is deleted or replaced
+- `[x]` Shared image upload endpoint — `POST /api/uploads/image` (Next.js server route in `src/app/api/uploads/image/route.ts`, admins and verified operators via `getCurrentUser()` as of FS04.6.2, server-only `IMGBB_API_KEY`, JPG/PNG/WebP max 5 MB, returns `201 { url }`). Add/Edit Crop use `src/lib/upload-image.ts`. Remote ImgBB images are not deleted when a crop is deleted or replaced.
 
-## 3.3 `batches` — `[~]` transitional schema only
+## 3.3 `batches` — `[~]` final Mongoose model + create/my-batches/update/status/delete APIs done (FS04.2–FS04.5.3); public list/details APIs pending
 
-**Current model:** `krishi-haat-server/src/modules/batches/batch.model.js`
-(cropName, category, quantity, unit, price, harvestDate, operatorId **String**, operatorName, farmName, district, status, createdAt)
+**Current model (FS04.2):** `krishi-haat-server/src/modules/batches/batch.model.js`
+(cropId ObjectId ref Crop, cropName + category snapshots with crop category enum, title, description, image, district, harvestDate, totalKg, availableKg 0..totalKg, pricePerKg, minOrderKg 1..totalKg, deliveryCharge >= 0, status, operatorId ObjectId ref User, operatorName, operatorEmail, farmName, createdAt)
+
+**Create API (FS04.3, verified 52/52 checks):** `POST /batches` (`verifyToken` + `verifyOperator`) now accepts the final payload (`cropId`, `title`, `description`, `image`, `district`, `harvestDate`, `totalKg`, `pricePerKg`, `minOrderKg`, `deliveryCharge`), validates all fields, requires a valid **active** crop, copies `cropName`/`category` from the stored crop, takes operator fields from fresh `req.user`, and sets `availableKg = totalKg` + `status = "open"` on the server. Returns the existing `201 { message: "Harvest batch created successfully.", batch }` shape. Client-spoofed crop/operator/stock/status fields are ignored.
+
+**Operator my-batches API (FS04.4, verified 13/13 checks):** `GET /batches/my-batches` (`verifyToken` + new `verifyOperatorRole`, no `/api` prefix) requires an operator account but allows **unverified** operators to read existing batches. Uses only fresh `req.user.id`, returns all statuses sorted newest `createdAt` first as a raw JSON array (`[]` when none), no pagination/filter, string `_id`/`cropId`/`operatorId`, no `__v`. `POST /batches` still uses verified-only `verifyOperator`. Service guard: DB disconnected → `503`, invalid operator id → `400`, unexpected error → `500 "Could not load your harvest batches."`.
+
+**Update API (FS04.5.1, verified 24/24 checks):** `PATCH /batches/:id` (`verifyToken` + `verifyOperatorRole`, no `/api` prefix) allows an operator to edit only their own batch while `status === "open"`. Errors: invalid id → `400 "Invalid batch id."`; missing → `404 "Batch not found."`; other owner's batch → `403 "You can only edit your own harvest batches."`; non-open status → `409 "Only open harvest batches can be edited."`. Only `title`, `description`, `image`, `district`, `harvestDate`, `totalKg`, `pricePerKg`, `minOrderKg`, `deliveryCharge` are accepted (empty body → `400 "Please provide at least one field to update."`; any other/unknown field including `availableKg`, `cropId`, `status`, operator fields, `createdAt`, `_id` → `400` listing allowed fields; nothing saved). Values reuse create validation; crop/operator snapshots, status, and `createdAt` stay unchanged. `soldKg = stored totalKg - stored availableKg`; new `totalKg` below `soldKg` → `400 "Total kg cannot be set below the kg already sold."`; changing `totalKg` recalculates `availableKg = nextTotalKg - soldKg` on the server; `minOrderKg` is checked against the effective `totalKg`. Response: `200 { message: "Harvest batch updated successfully.", batch }` with string IDs and no `__v`. Note: PATCH read-modify-write is not atomic/transactional — concurrency safeguards are required before payment stock decrements (see section 3.3 follow-ups).
+
+**Status update API (FS04.5.2, verified 20/20 checks):** `PATCH /batches/:id/status` (`verifyToken` + `verifyOperatorRole`, no `/api` prefix) accepts only `{ status }` (`400 "Only the batch status can be updated."` for any other field; `400 "Please provide a batch status."` when missing; `400 "Batch status must be one of: open, dispatched, delivered, cancelled."` for invalid/exact-string mismatch). Owner-only (`403 "You can only update the status of your own harvest batches."`); missing `404 "Batch not found."`; invalid id `400 "Invalid batch id."`. Allowed transitions: `open → dispatched`, `open → cancelled`, `dispatched → delivered`; changes to `delivered`/`cancelled` → `409 "This batch has a final status and cannot be changed."`; any other transition → `409 Cannot change batch status from "<current>" to "<requested>".`. Write is one conditional atomic `findOneAndUpdate` matching `_id` + `operatorId` + current `status`, setting only `status` (stock, crop/operator snapshots, `createdAt` untouched); lost races → `409 "Batch status changed while updating. Please refresh and try again."` (or `404`/`403`/final-status `409` after re-read). Success: `200 { message: "Harvest batch status updated successfully.", batch }` with string IDs and no `__v`. **Pending Orders-module work:** `open → dispatched` must move confirmed orders to `dispatched`; `open → cancelled` must move confirmed orders to `cancelled` with `paymentStatus: "refund_pending"` (Stripe refund flow); `dispatched → delivered` must move dispatched orders to `delivered`; batch + order updates must be atomic/coordinated and handle in-flight/pending/failed orders and payment records.
+
+**Delete API (FS04.5.3, verified 18/18 checks):** `DELETE /batches/:id` (`verifyToken` + `verifyOperatorRole`, no `/api` prefix) allows an operator to delete only their own batch. Auth: no/malformed token → `401 "Please log in to continue."`; buyer/admin → `403 "Operator access is required."`. Invalid id → `400 "Invalid batch id."`; missing batch → `404 "Batch not found."`; another operator's batch → `403 "You can only delete your own harvest batches."` (ownership checked before sold-stock protection). **Temporary sold-stock protection:** if `availableKg < totalKg` → `409 "This batch cannot be deleted because some stock has already been sold."` and the batch is unchanged. Delete is one conditional atomic `findOneAndDelete({ _id, operatorId, totalKg, availableKg })` so it only succeeds if ownership and the stock values read are unchanged; on a lost race it re-reads and returns `404` / `403` / sold-stock `409` / `409 "Batch changed while deleting. Please try again."`. Success: `200 { message: "Harvest batch deleted successfully." }`. DB disconnected → `503`; unexpected error → `500 "Could not delete the harvest batch."`. **Mandatory Orders-module guard (pending):** once the Orders module exists, deletion must also be blocked whenever any confirmed order exists for the batch (not only when stock is sold); the sold-stock check alone is temporary protection.
+
+> FS04.6.3 connects the verified-operator form to the shared ImgBB upload and `POST /batches`. A live test verified the saved batch's server-controlled fields.
 
 Required final fields:
 
 | Field | Type | Requirement | Status |
 |---|---|---|---|
 | `_id` | ObjectId | auto | `[x]` |
-| `cropId` | ObjectId | reference to `crops` | `[ ]` |
-| `cropName`, `category` | String | copied from crop | `[~]` present but not copied from a crop |
-| `title` | String | e.g. "Rajshahi Himsagar Mango, early harvest" | `[ ]` |
-| `description` | String | farm, quality, packing details | `[ ]` |
-| `image` | String | batch image URL | `[ ]` |
-| `district` | String | growing district | `[x]` |
-| `harvestDate` | Date | orders close on this date | `[x]` |
-| `totalKg` | Number | total kg offered | `[!]` currently `quantity` |
-| `availableKg` | Number | starts = `totalKg`, decreases after validated payment | `[ ]` |
-| `pricePerKg` | Number | BDT per kg | `[!]` currently `price` |
-| `minOrderKg` | Number | smallest allowed order | `[ ]` |
-| `deliveryCharge` | Number | flat BDT per order | `[ ]` |
-| `status` | String | `open` \| `dispatched` \| `delivered` \| `cancelled`, default `open` | `[x]` |
-| `operatorName`, `operatorEmail`, `farmName` | String | copied from logged-in operator | `[~]` `operatorEmail` missing |
-| `operatorId` | ObjectId | should reference the operator user | `[!]` stored as String |
-| `createdAt` | Date | creation time | `[x]` |
+| `cropId` | ObjectId | reference to `crops` | `[x]` model field with `ref: "Crop"`, required (FS04.2); service loads active crop from DB and rejects missing/inactive crops (FS04.3 verified) |
+| `cropName`, `category` | String | copied from crop | `[x]` model fields required; `category` uses `CROP_CATEGORIES` enum; stored as snapshots (FS04.2); copied from stored crop on create, client values ignored (FS04.3 verified) |
+| `title` | String | e.g. "Rajshahi Himsagar Mango, early harvest" | `[x]` required trimmed (FS04.2); validated on create (FS04.3 verified) |
+| `description` | String | farm, quality, packing details | `[x]` required trimmed (FS04.2); validated on create (FS04.3 verified) |
+| `image` | String | batch image URL | `[x]` required trimmed (FS04.2); absolute `http(s)` URL validated on create (FS04.3 verified) |
+| `district` | String | growing district | `[x]` required trimmed (FS04.2); validated against the 64-district list on create (FS04.3 verified) |
+| `harvestDate` | Date | orders close on this date | `[x]` required (FS04.2); valid future date enforced on create (FS04.3 verified) |
+| `totalKg` | Number | total kg offered | `[x]` required > 0 (FS04.2); numeric validation on create (FS04.3 verified); PATCH rejects values below stored `soldKg` (FS04.5.1 verified) |
+| `availableKg` | Number | starts = `totalKg`, decreases after validated payment | `[x]` required, 0 <= value <= totalKg validation (FS04.2); server sets = totalKg on create, client value ignored (FS04.3 verified); PATCH rejects client-supplied `availableKg` and recalculates `nextTotalKg - soldKg` when `totalKg` changes (FS04.5.1 verified) |
+| `pricePerKg` | Number | BDT per kg | `[x]` required > 0 (FS04.2); numeric validation on create (FS04.3 verified) |
+| `minOrderKg` | Number | smallest allowed order | `[x]` required > 0 and <= totalKg (FS04.2); validated on create (FS04.3 verified) |
+| `deliveryCharge` | Number | flat BDT per order | `[x]` required >= 0 (FS04.2); validated on create (FS04.3 verified) |
+| `status` | String | `open` \| `dispatched` \| `delivered` \| `cancelled`, default `open` | `[x]` (FS04.2); server sets `"open"` on create, client value ignored (FS04.3 verified); `PATCH /batches/:id/status` enforces owner-only transitions `open → dispatched`, `open → cancelled`, `dispatched → delivered`, rejects final/invalid transitions atomically without touching other fields (FS04.5.2 verified) |
+| `operatorName`, `operatorEmail`, `farmName` | String | copied from logged-in operator | `[x]` required fields (FS04.2); copied from fresh `req.user` on create, client values ignored (FS04.3 verified) |
+| `operatorId` | ObjectId | should reference the operator user | `[x]` required ObjectId with `ref: "User"` (FS04.2); copied from fresh `req.user` on create (FS04.3 verified) |
+| `createdAt` | Date | creation time | `[x]` default `Date.now` (FS04.2); set on server on create (FS04.3 verified) |
+
+- `[x]` Final schema introduced in FS04.2 (old `unit` removed; `quantity`/`price` replaced by `totalKg`/`pricePerKg`; collection remains `batches`; no new indexes; model validation tested 17/17 checks)
+- `[x]` `POST /batches` create API updated for the final schema in FS04.3 (validation, active-crop requirement, crop snapshots, operator from fresh `req.user`, server-set stock/status, existing success shape; tested 52/52 checks)
+- `[x]` `GET /batches/my-batches` operator listing API added in FS04.4 (`verifyToken` + `verifyOperatorRole`; own batches only from fresh `req.user.id`; all statuses; newest `createdAt` first; raw array; empty `[]`; unverified operators allowed to view, creation still blocked; tested 13/13 checks)
+- `[x]` `PATCH /batches/:id` update API added in FS04.5.1 (`verifyToken` + `verifyOperatorRole`; owner-only from fresh `req.user.id`; `open` status only; editable fields reuse create validation; non-editable/unknown fields including `availableKg`/crop/operator/status rejected; `soldKg = totalKg - availableKg`; `totalKg >= soldKg`; `availableKg` recalculated server-side; tested 24/24 checks)
+- `[x]` `PATCH /batches/:id/status` status API added in FS04.5.2 (`verifyToken` + `verifyOperatorRole`; owner-only; accepts only `status`; `open → dispatched`, `open → cancelled`, `dispatched → delivered`; final statuses and other transitions rejected; single conditional atomic `findOneAndUpdate` matching id + owner + current status; only `status` changed; tested 20/20 checks including concurrent identical transitions yielding one 200 and one 409)
+- `[x]` `DELETE /batches/:id` delete API added in FS04.5.3 (`verifyToken` + `verifyOperatorRole`; owner-only from fresh `req.user.id`; rejects `availableKg < totalKg` with temporary sold-stock protection; single conditional atomic `findOneAndDelete` matching id + owner + unchanged `totalKg`/`availableKg`; success message; tested 18/18 checks including concurrent identical deletes yielding one 200 and one 404); mandatory confirmed-order guard recorded for Orders module
+- `[ ]` Migration/back-compat plan for existing `batches` documents (none exist in the current database; legacy `cropName`-only safeguards remain in `crop.service.js`)
+
+- **FS04.1 audit (read-only) — existing code:** only `POST /batches` exists (`verifyToken` + `verifyOperator`; controller/service/model reviewed); `createBatch` validates transitional fields and builds a batch from fresh `req.user` with `status: "open"`. Reusable: `verifyToken`/`verifyOperator`, model options (`collection: "batches"`, `versionKey: false`, `autoIndex: false`), `AppError`/`errorHandler` conventions, `ensureCropIndexes()` pattern, and `crop.service.js` delete/rename reference checks (already query `cropId` ObjectId/string + `cropName`). DB currently has 0 batches and only `_id_` index (no backfill needed now). Client `HarvestBatch` type already matches the final shape; current Add Batch form still posts the transitional payload and must change with the server. Missing: `cropId`, `title`, `description`, `image`, `availableKg`, `minOrderKg`, `deliveryCharge`, `operatorEmail`; rename `quantity`→`totalKg`, `price`→`pricePerKg`, drop `unit`; `operatorId` should be ObjectId ref; `category` should be the crop category enum copied from the crop; `district` should come from the batch form (validated 64-district list). Missing validations: positive numeric rules, `minOrderKg <= totalKg`, `deliveryCharge >= 0`, required title/description, `http(s)` image URL, active-crop check, and server-only `availableKg = totalKg`/`status = open`/operator fields. Still to build: public `GET /batches` (open only, 9/page, search/filter/sort) + `GET /batches/:id`, operator owned list/edit (open only, `totalKg >= soldKg`)/status transitions (`open→dispatched`, `open→cancelled`, `dispatched→delivered`; delivered/cancelled final), delete only when no confirmed orders (needs orders module), atomic `availableKg` decrement on validated payment, and order-status sync. Recommended plan: (1) final Batch model + optional indexes, (2) updated create API with active-crop validation + updated Add Batch form together, (3) read APIs + operator listing, (4) edit/status (delete with orders), (5) payments/order sync + admin read-only listing
 
 - `[!]` Final schema must be introduced without breaking existing documents/IDs
 - `[ ]` Migration/back-compat plan for existing `batches` documents
 
 **Reference-integrity checks remaining for the final Batch implementation (recorded during FS02.3, re-confirmed in FS02.9 final crop review):**
 
-- `[ ]` Add `cropId` (ObjectId ref `crops`) to the final Batch Mongoose schema — crop delete/rename currently queries the raw `cropId` field (works in MongoDB, but it is not yet declared in `batch.model.js`)
-- `[ ]` On batch creation, load the selected crop by `cropId` from MongoDB; reject missing or inactive crops; copy `cropName` and `category` from the stored crop (never trust client input) — this enforces the "inactive crops cannot be used for new batches" rule
-- `[ ]` Always set `cropId` on new batches; backfill or migrate legacy batches that only have `cropName` (crop delete protection already checks both `cropId` and legacy `cropName`)
-- `[ ]` Decide whether renaming a crop should also refresh copied `cropName` on `cropId`-linked batches (currently only legacy batches without `cropId` are updated on rename), and whether changing a crop `category` should refresh copied batch categories
-- `[ ]` Consider indexes on `batches.cropId` and `batches.cropName` when finalizing the Batch schema (`autoIndex` is off globally)
-- `[ ]` Crop update then legacy-batch rename sync are sequential (no transaction); if the second step fails, the crop is renamed while legacy batch names stay old — review when final Batch work adds transactions or migration
+- `[x]` Add `cropId` (ObjectId ref `crops`) to the final Batch Mongoose schema — done in FS04.2 as required ObjectId with `ref: "Crop"`; `crop.service.js` delete/rename checks already query `cropId` (ObjectId/string) and legacy `cropName`
+- `[x]` On batch creation, load the selected crop by `cropId` from MongoDB; reject missing (404) or inactive (400) crops; copy `cropName` and `category` from the stored crop (never trust client input) — done in FS04.3 (verified 52/52 checks); enforces the "inactive crops cannot be used for new batches" rule
+- `[x]` Always set `cropId` on new batches — done in FS04.3 (validated ObjectId stored on every new batch; client value cannot override snapshot fields)
+- `[ ]` Backfill or migrate legacy `cropName`-only batches (current database has 0 batches, so nothing to backfill; crop delete protection still checks both `cropId` and legacy `cropName`)
+- `[ ]` Snapshots decision made in FS04.2: `cropName` and `category` are stored as snapshots at creation time and are not auto-updated on crop rename/category change; decide later whether crop edits should sync `cropId`-linked batches (currently only legacy batches without `cropId` are updated on rename)
+- `[ ]` Consider indexes on `batches.cropId`/`operatorId`/`status` and `batches.cropName` when query APIs grow (`autoIndex` is off globally; FS04.4 added the first operator list query filtering `operatorId` and sorting `createdAt`, still no indexes added)
+- `[ ]` Legacy batches with `operatorId` stored as a String (transitional schema; none exist in current DB) would not match the ObjectId query in `GET /batches/my-batches` and would need migration
+- `[ ]` Crop active check + batch insert are separate operations without a transaction (tiny race if a crop is deactivated/deleted between validation and insert); crop update then legacy-batch rename sync is also sequential (no transaction)
+- `[x]` FS04.6.3 uploads the selected image and creates the batch from the final client form.
+- `[ ]` **Concurrency before payment integration (recorded in FS04.5.1/FS04.5.2):** `PATCH /batches/:id` (`updateBatchById`) is read-modify-write without a transaction or conditional atomic update. A concurrent payment decrement of `availableKg` (or another edit/status change) between the read and `save()` can be overwritten with a stale `nextTotalKg - soldKg` calculation (lost update); ownership/status check + write is also non-atomic. `PATCH /batches/:id/status` uses a single conditional atomic `findOneAndUpdate` matching id + owner + current status for the batch `status` field only, so batch status changes are race-safe, but the required order-status synchronization (confirmed → dispatched; dispatched → delivered; confirmed → cancelled + `refund_pending`), Stripe refund handling, and atomic batch+order coordination are still pending the Orders module. Before Stripe stock decrement: use MongoDB transactions and/or atomic conditional updates (`status: "open"`, expected `totalKg`/`availableKg` or version field) with retry, and reconcile edits/status changes vs in-flight orders
 
 ## 3.4 `orders` — `[ ]` not started
 
@@ -176,6 +202,11 @@ Required final fields:
 | `paymentStatus` | String | `unpaid` \| `paid` \| `refund_pending`, default `unpaid` |
 | `tranId` | String | unique transaction ID sent to Stripe |
 | `createdAt` | Date | order time |
+
+> **Pending Orders-phase requirements inherited from batch APIs:**
+> - **Mandatory delete guard (FS04.5.3):** `DELETE /batches/:id` must also be blocked when any confirmed order exists for the batch. The current `availableKg < totalKg` sold-stock check is temporary protection only and is not a substitute for checking confirmed orders.
+> - **Status synchronization (FS04.5.2):** `open → dispatched` must move confirmed orders to `dispatched`; `open → cancelled` must move confirmed orders to `cancelled` with `paymentStatus: "refund_pending"` (Stripe refund flow); `dispatched → delivered` must move dispatched orders to `delivered`; batch + order updates must be atomic/coordinated and handle in-flight/pending/failed orders and payments.
+> - **Concurrency (FS04.5.1–FS04.5.3):** stock decrement on validated payment must be atomic and coordinated with batch edit/status/delete and in-flight orders so stock/orders cannot oversell or overwrite each other.
 
 ## 3.5 `payments` — `[ ]` not started
 
@@ -210,11 +241,11 @@ Required final fields:
 - `[x]` 1. Register as `user` or `operator`; operator saved with `isVerified: false`
 - `[x]` 2. Admin creates crops (master data) — crop CRUD API complete (FS02.3) and admin Manage Crops UI complete (Add/Edit/Activate/Deactivate/Delete + ImgBB upload, FS02.5–FS02.7.3; final review FS02.9)
 - `[x]` 3. Admin verifies operator (`isVerified: true`); only verified operators can create batches
-- `[~]` 4. Operator creates a batch from an **active** crop with `status: 'open'` and `availableKg = totalKg`
+- `[x]` 4. A verified operator creates a batch from an **active** crop with `status: 'open'` and `availableKg = totalKg`. FS04.6.3 verified the client upload and creation flow and checked the persisted fields.
 - `[ ]` 5. Buyer pre-orders N kg from an open batch; server validates, calculates total, saves `pending`/`unpaid` with unique `tranId`, starts Stripe payment
 - `[ ]` 6. Payment success → validate with Stripe → order `confirmed`/`paid` + VALID payment record + `availableKg` decremented; failure/cancel → `failed` + FAILED/CANCELLED record
-- `[ ]` 7. Operator moves batch `open → dispatched → delivered`; all confirmed orders follow
-- `[ ]` 8. Operator cancels an open batch → all confirmed orders `cancelled` + `paymentStatus: refund_pending`
+- `[~]` 7. Operator moves batch `open → dispatched → delivered`; all confirmed orders follow — batch status transitions are enforced by `PATCH /batches/:id/status` (FS04.5.2, verified 20/20 checks), but updating the orders is pending the Orders module
+- `[~]` 8. Operator cancels an open batch → all confirmed orders `cancelled` + `paymentStatus: refund_pending` — `open → cancelled` batch status transition is enforced by `PATCH /batches/:id/status` (FS04.5.2, verified 20/20 checks), but order cancellation and Stripe refund handling are pending the Orders module
 
 ---
 
@@ -222,11 +253,11 @@ Required final fields:
 
 | From | To | Who | Orders effect | Status |
 |---|---|---|---|---|
-| `open` | `dispatched` | Operator (owner) | confirmed → dispatched | `[ ]` |
-| `open` | `cancelled` | Operator (owner) | confirmed → cancelled, `refund_pending` | `[ ]` |
-| `dispatched` | `delivered` | Operator (owner) | dispatched → delivered | `[ ]` |
-| `delivered`, `cancelled` | — | — | final, no further change allowed | `[ ]` |
-| any other transition | — | — | must be rejected | `[ ]` |
+| `open` | `dispatched` | Operator (owner) | confirmed → dispatched | `[~]` batch transition enforced atomically by `PATCH /batches/:id/status` (FS04.5.2, verified 20/20 checks); order update pending Orders module |
+| `open` | `cancelled` | Operator (owner) | confirmed → cancelled, `refund_pending` | `[~]` batch transition enforced atomically (FS04.5.2); order cancellation + `refund_pending`/Stripe refund pending Orders module |
+| `dispatched` | `delivered` | Operator (owner) | dispatched → delivered | `[~]` batch transition enforced atomically (FS04.5.2); order update pending Orders module |
+| `delivered`, `cancelled` | — | — | final, no further change allowed | `[x]` enforced — any change attempt returns `409 "This batch has a final status and cannot be changed."` (FS04.5.2, verified) |
+| any other transition | — | — | must be rejected | `[x]` enforced — `409 Cannot change batch status from "<current>" to "<requested>".` (FS04.5.2, verified) |
 
 ---
 
@@ -238,8 +269,8 @@ Required final fields:
 - `[ ]` `quantityKg` must be a whole number, `>= minOrderKg`, and `<= availableKg`
 - `[ ]` `totalAmount` always calculated on the server, never trusted from the client
 - `[ ]` `availableKg` decreases **only** after a validated payment; at `0` the batch is Sold Out and cannot be ordered
-- `[ ]` Operator may edit a batch only while `open`; `totalKg` cannot be set below kg already sold
-- `[ ]` A batch can be deleted only if it has no confirmed orders
+- `[x]` Operator may edit a batch only while `open`; `totalKg` cannot be set below kg already sold — enforced by `PATCH /batches/:id` (FS04.5.1, verified 24/24 checks: owner-only, open-only `409`, stored `soldKg` rule, server-side `availableKg` recalculation, client `availableKg` rejected)
+- `[~]` A batch can be deleted only if it has no confirmed orders — temporary sold-stock protection enforced by `DELETE /batches/:id` (FS04.5.3, verified 18/18 checks: owner-only, rejects when `availableKg < totalKg` with 409, conditional atomic delete on id + owner + unchanged stock); mandatory confirmed-order deletion guard pending the Orders module
 - `[x]` A crop used by any batch cannot be deleted; Admin can only deactivate it — server returns `409 "This crop cannot be deleted because one or more batches are using it."` (checked by `cropId` and legacy `cropName`); UI shows the message in a danger toast and keeps the modal open; admin can deactivate via the separate Activate/Deactivate modal (FS02.3/FS02.7.2/FS02.7.3, reviewed FS02.9)
 - `[ ]` A buyer sees only their own orders
 - `[ ]` An operator sees only their own batches and those batches' orders
@@ -284,7 +315,7 @@ Required final fields:
 | My Orders | `/dashboard/user/orders` | User | `[ ]` |
 | Payment History | `/dashboard/user/payments` | User | `[ ]` |
 | Operator Dashboard | `/dashboard/operator` | Operator | `[~]` static overview + verification banner |
-| Add Batch | `/dashboard/operator/add-batch` | Operator | `[!]` exists at `/dashboard/operator/batches/new` |
+| Add Batch | `/dashboard/operator/add-batch` | Operator | `[x]` FS04.6.1 |
 | My Batches | `/dashboard/operator/my-batches` | Operator | `[ ]` |
 | Batch Orders | `/dashboard/operator/my-batches/[id]` | Operator | `[ ]` |
 | Admin Dashboard | `/dashboard/admin` | Admin | `[~]` placeholder overview only: FS03.7 removed the old pending-operator verification UI and added a pointer card linking to Manage Users; analytics stats and chart still pending |
@@ -426,18 +457,23 @@ Required final fields:
 ## 13.2 `/dashboard/operator/add-batch`
 
 - `[x]` Only for verified operators (server + UI)
-- `[!]` Route currently `/dashboard/operator/batches/new` — rename/alias to `/dashboard/operator/add-batch`
-- `[~]` Form has crop name, category, quantity, unit, price, harvest date (current transitional model)
-- `[ ]` Required final form: Crop dropdown (active crops), Title, Description, Image, District, Harvest Date (future), Total Kg, Price per Kg, Minimum Order (kg), Delivery Charge — all numbers positive
-- `[ ]` Operator name, email, farm name read-only from session
-- `[ ]` Save with `status: 'open'` and `availableKg = totalKg`, then success toast
+- `[x]` FS04.6.1 uses `/dashboard/operator/add-batch` for the page and both navigation links.
+- `[x]` Final form includes the active crop dropdown, title, description, local image selection, district, future harvest date, total kg, price per kg, minimum order kg, and delivery charge. Total kg, price per kg, and minimum order kg must be positive. Minimum order kg cannot exceed total kg. Delivery charge can be zero.
+- `[x]` Operator name, email, and farm name are read-only and come from the authenticated session. Check form runs local validation.
+- `[x]` FS04.6.2 previews, replaces, removes, and validates the selected image locally. The shared ImgBB endpoint accepts admins and verified operators. Verified with a browser fixture and mocked ImgBB.
+- `[x]` FS04.6.3 validates on submit, uploads the image, and sends the ten accepted fields to `POST /batches`. The form prevents duplicate submission, shows a success toast and resets after creation, and preserves inputs when a request fails. The API sets `status: 'open'` and `availableKg = totalKg`.
+- Retrying after a failed create request uploads the image again. The shared upload flow does not delete images left on ImgBB after a failed create.
 
 ## 13.3 `/dashboard/operator/my-batches`
 
+- `[x]` Backend list API ready: `GET /batches/my-batches` (FS04.4, verified 13/13 checks) — operator-only (verified or unverified can view), own batches only from fresh `req.user`, all statuses, newest `createdAt` first, raw array / `[]` when empty; no pagination or filters
+- `[x]` Backend update API ready: `PATCH /batches/:id` (FS04.5.1, verified 24/24 checks) — owner-only from fresh `req.user`, `open` batches only, editable fields validated, `totalKg >= soldKg`, server recalculates `availableKg`, client `availableKg` rejected
 - `[ ]` Table: image, title, crop, harvest date, sold/total kg, price/kg, status badge
-- `[ ]` Edit only while `open`; `totalKg` cannot go below kg already sold
-- `[ ]` Delete only when no confirmed orders, with confirmation modal
-- `[ ]` Status buttons per Batch Status Rules (Mark Dispatched / Mark Delivered / Cancel Batch with warning modal)
+- `[ ]` Edit UI for open batches (uses the ready `PATCH /batches/:id` API); `totalKg` cannot go below kg already sold
+- `[x]` Backend delete API ready: `DELETE /batches/:id` (FS04.5.3, verified 18/18 checks) — owner-only from fresh `req.user`, validates batch id, rejects sold batches (`availableKg < totalKg`) as temporary sold-stock protection, conditional atomic delete matching id + owner + unchanged `totalKg`/`availableKg`; mandatory confirmed-order delete guard pending Orders module
+- `[ ]` Delete UI with confirmation modal — wire to the ready delete API; final guard must include confirmed orders once the Orders module exists
+- `[x]` Backend status API ready: `PATCH /batches/:id/status` (FS04.5.2, verified 20/20 checks) — owner-only from fresh `req.user`, accepts only `status`, enforces `open → dispatched`, `open → cancelled`, `dispatched → delivered`, rejects final/invalid transitions atomically, updates only `status`
+- `[ ]` Status buttons per Batch Status Rules (Mark Dispatched / Mark Delivered / Cancel Batch with warning modal) — wire to the ready status API
 - `[ ]` "View Orders" opens that batch's order list
 
 ## 13.4 `/dashboard/operator/my-batches/[id]` (Batch Orders)
@@ -604,7 +640,8 @@ Required final fields:
 | API | Middlewares | Status |
 |---|---|---|
 | `POST /api/orders`, `GET /api/orders/my`, `GET /api/payments/my`, `POST /api/ai/...` | `verifyToken`, `verifyUser` | `[ ]` |
-| `POST /api/batches`, `PATCH /api/batches/:id`, `DELETE /api/batches/:id`, `PATCH /api/batches/:id/status`, `GET /api/batches/:id/orders`, `GET /api/operator/stats` | `verifyToken`, `verifyOperator` | `[~]` only `POST /batches` exists |
+| `POST /api/batches`, `PATCH /api/batches/:id`, `DELETE /api/batches/:id`, `PATCH /api/batches/:id/status`, `GET /api/batches/:id/orders`, `GET /api/operator/stats` | `verifyToken`, `verifyOperator` | `[~]` `POST /batches` final create API (active-crop validation, FS04.3), `PATCH /batches/:id` update API (owner-only, open-only, stock recalculation, FS04.5.1, verified 24/24 checks), `PATCH /batches/:id/status` status API (owner-only, allowed transitions only, conditional atomic update, FS04.5.2, verified 20/20 checks), and `DELETE /batches/:id` delete API (owner-only, temporary sold-stock protection, conditional atomic delete, FS04.5.3, verified 18/18 checks) exist with no `/api` prefix and use `verifyOperatorRole` so unverified owners can manage existing batches; batch orders/stats missing |
+| `GET /api/batches/my-batches` | `verifyToken`, `verifyOperatorRole` (operator role; verification not required for viewing) | `[x]` `GET /batches/my-batches` exists (no `/api` prefix, FS04.4, verified 13/13 checks); own batches only, all statuses, newest first, raw array / `[]`; unverified operators allowed to view while `POST /batches` stays blocked |
 | `POST/PATCH/DELETE /api/crops`, `GET /api/admin/users`, `PATCH /api/admin/users/:id/verify`, `GET /api/admin/batches`, `GET /api/admin/payments`, `GET /api/admin/stats` | `verifyToken`, `verifyAdmin` | `[~]` `POST /crops`, `GET /crops/all`, `PATCH /crops/:id`, `DELETE /crops/:id` exist (no `/api` prefix); `GET /admin/users`, `PATCH /admin/users/:id/verify`, `PATCH /admin/users/:id/unverify` exist (no `/api` prefix, FS03.2/FS03.3); operator pending/verify exist; admin batches, payments, stats missing |
 | `GET /api/batches`, `GET /api/batches/:id`, `GET /api/crops` | Public | `[~]` `GET /crops` public active list exists (no `/api` prefix, FS02.3); public batch endpoints missing |
 
@@ -665,7 +702,7 @@ Required final fields:
    (`/batches`, `/admin/users`, `/crops`) and the frontend matches them.
    → Decision: migrate both sides together (mount an `/api` router, update every `apiFetch` path,
    Stripe callback URLs, CORS, and docs). Do not change one side alone.
-2. **Add Batch route:** current `/dashboard/operator/batches/new` vs required `/dashboard/operator/add-batch`.
+2. **Add Batch route** resolved in FS04.6.1. The page and navigation use `/dashboard/operator/add-batch`.
    → Decision: rename and update the sidebar link, or add a redirect.
 3. **Admin overview:** current `/dashboard/admin` is operator verification; required overview analytics
    belongs there and verification belongs to `/dashboard/admin/users`.
@@ -687,8 +724,8 @@ Required final fields:
 
 # 28. Suggested Build Order (remaining work)
 
-1. **Server foundation:** `/api` prefix migration (with frontend), final `batches` schema + public list/details API with server-side search/filter/sort/pagination (Challenges 1 & 3) — crop CRUD APIs complete (FS02.3).
-2. **Operator features:** my-batches list, edit/delete/status rules, batch orders list, operator stats aggregation.
+1. **Server foundation:** `/api` prefix migration (with frontend) and public `batches` list/details API with server-side search/filter/sort/pagination (Challenges 1 & 3). Crop CRUD APIs (FS02.3), the final `batches` model (FS04.2), and batch creation from the verified-operator form (FS04.6.3) are complete.
+2. **Operator features:** my-batches list API done (FS04.4, verified 13/13 checks; frontend page still pending), batch update API done (FS04.5.1, verified 24/24 checks; frontend edit UI pending), batch status API done (FS04.5.2, verified 20/20 checks; frontend status buttons and order-status synchronization pending), and batch delete API done (FS04.5.3, verified 18/18 checks; temporary sold-stock protection with mandatory confirmed-order guard pending Orders module and frontend delete UI pending), batch orders list, operator stats aggregation. Add concurrency-safe stock updates before Stripe payment decrement.
 3. **Orders + Stripe:** order creation, Stripe checkout, webhooks/verification, payment pages, atomic no-overselling (Challenge 4), payment records.
 4. **Admin features:** crops CRUD (list UI done in FS02.5; Add Crop fully wired to ImgBB upload + `POST /crops` in FS02.6.2; Edit Crop modal wired to `PATCH /crops/:id` with optional image replacement in FS02.7.1; Activate/Deactivate wired through one reusable HeroUI confirmation modal in FS02.7.2; Delete wired through a HeroUI confirmation modal with 409/error handling in FS02.7.3), users management complete and reviewed (APIs in FS03.2/FS03.3; `/dashboard/admin/users` table UI in FS03.4, role filter in FS03.5, Verify/Unverify modal in FS03.6; FS03.7 removed the legacy overview verification UI and legacy `/admin/operators/...` endpoints), all batches, transactions, overview analytics + chart.
 5. **Shared profile:** `/dashboard/profile` with image upload.

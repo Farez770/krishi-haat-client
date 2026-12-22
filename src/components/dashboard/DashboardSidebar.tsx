@@ -60,7 +60,7 @@ const roleNavItems: Record<DashboardRole, NavItem[]> = {
     { label: "Overview", href: "/dashboard/operator", icon: FiGrid },
     {
       label: "Add Batch",
-      href: "/dashboard/operator/batches/new",
+      href: "/dashboard/operator/add-batch",
       icon: FiPlus,
       requiresVerification: true,
     },

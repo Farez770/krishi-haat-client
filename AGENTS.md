@@ -1215,3 +1215,302 @@ These instructions apply to the KrishiHaat project only, until the project is co
   - No automated test files committed; no pixel-diff regression.
 - **Suggested commit message:** `refactor(admin): remove legacy pending-operator UI and endpoints after user management migration`
 - **Recommended next phase:** admin overview analytics + chart (section 14.1), or final Harvest Batch schema/APIs.
+
+### Phase FS04.1 — Existing Harvest Batch Audit (complete)
+
+- **Status:** Read-only audit complete in `krishi-haat-server` (no application code, packages, files, or database records changed). Only shared documentation updated (`AGENTS.md`, `PROJECT_REQUIREMENTS.md`).
+- **Existing pieces reviewed:**
+  - `src/modules/batches/batch.model.js` — transitioning schema (`cropName`, `category`, `quantity`, `unit`, `price`, `harvestDate`, `operatorId` **String**, `operatorName`, `farmName`, `district`, `status` enum `open|dispatched|delivered|cancelled` default `open`, `createdAt`), collection `"batches"`, `versionKey: false`, `autoIndex: false`.
+  - `src/modules/batches/batch.route.js` — only `POST /batches` (`verifyToken` + `verifyOperator`); no list/details/edit/delete/status routes.
+  - `src/modules/batches/batch.controller.js` — `addBatch` returns `201 { message: "Harvest batch created successfully.", batch }` with string `_id`.
+  - `src/modules/batches/batch.service.js` — `createBatch(user, body)`: checks DB connected (503), validates `cropName`/`category`/`unit`/`quantity > 0`/`price > 0`/valid `harvestDate`, builds batch from `req.user` (`operatorId`, `operatorName`, `farmName`, `district`) with `status: "open"` and `createdAt`, maps Mongoose `ValidationError`/`CastError` to `400 "Please provide valid batch information."`, other errors to 500.
+  - Authorization: `verifyToken` (EdDSA JWT + fresh MongoDB user → `req.user` with `id`, `name`, `email`, `role`, `isVerified`, `farmName`, `district`), `verifyOperator` (role `operator` + `isVerified: true` with exact pending message), `verifyVerifiedOperatorOrAdmin` (used by `GET /crops/active`), `verifyAdmin`, `verifyUser`, `errorHandler` + `AppError`. Verified operators are correctly gated; no ownership/role check exists yet beyond create.
+  - Crop reference integrity already in `crop.service.js`: `DELETE /crops/:id` blocked by `Batch.exists({ $or: [{ cropId: crop._id }, { cropId: crop._id.toString() }, { cropName: crop.name }] })`; crop rename updates legacy batches without `cropId` by `cropName`.
+  - Current database state (read-only check): `batches` collection has **0 documents** and only the `_id_` index; `crops` has 0 documents. No data backfill is needed right now, but keep legacy compatibility checks.
+  - Client contract reference: `src/types/batch.ts` `HarvestBatch` already defines the final assignment shape (`cropId`, `cropName`, `category`, `title`, `description`, `image`, `district`, `harvestDate`, `totalKg`, `availableKg`, `pricePerKg`, `minOrderKg`, `deliveryCharge`, `status`, `operatorName`, `operatorEmail`, `farmName`, `createdAt`). Current Add Batch form (`add-batch-form.tsx`) still posts the transitional payload (`cropName`, `category`, `quantity`, `unit`, `price`, `harvestDate`) — server and form must change together in the next implementation phase.
+- **Missing fields vs final requirement (section 3.3):** `cropId` (ObjectId ref `Crop`); `title`; `description`; `image`; `availableKg`; `minOrderKg`; `deliveryCharge`; `operatorEmail` (`req.user.email` is already available). Rename/decide: `quantity` → `totalKg`, `price` → `pricePerKg`; `unit` is not in the final spec (all quantities are kg). `operatorId` should be an ObjectId ref to the operator user (currently String). `category` should be the six-value crop category enum copied from the crop. `district` should be the batch's growing district from the form (currently copied from operator profile).
+- **Missing validation rules:** `minOrderKg > 0` and `<= totalKg`; `deliveryCharge >= 0`; `title`/`description` required non-empty trimmed strings; `image` required absolute `http(s)` URL (same rule as crop image); `totalKg > 0`; `pricePerKg > 0`; valid `harvestDate` (optionally not in the past on create); `availableKg` must be **server-set** to `totalKg` and never accepted from the client; `cropId` valid ObjectId + crop exists + `isActive: true`; `district` validated against the 64-district list (mirror server constant or reuse client list values); `category` enum from stored crop; ignore any client-supplied `operator*`, `status`, `availableKg`.
+- **Reusable code:** `verifyToken` + `verifyOperator` guards; model conventions (`collection: "batches"`, `versionKey: false`, `autoIndex: false`, compiled-model reuse); `ensureCropIndexes()` pattern for an optional `ensureBatchIndexes()`; service validation style with `AppError` and 400/404/409/503/500 mapping; crop delete/rename reference code (already compatible with ObjectId `cropId`); client `HarvestBatch` type and mock service as the target response contract.
+- **Crop reference / active-crop changes needed on create:** validate `cropId` (`400 "Invalid crop id."`), load with `Crop.findById(cropId).lean()`, `404 "Crop not found."` if missing, reject inactive crops with a clear `400`/`409` message (e.g. "This crop is inactive and cannot be used for new harvest batches."), then copy `cropName` and `category` from the stored crop (never trust client values). Always store `cropId` on new batches.
+- **Ownership, stock, status, update, delete rules still to implement (currently none exist beyond create):**
+  - **Public reads:** `GET /batches` (open-only listing; 9 per page matching the mock UI; search on title/`cropName`; category/district filters; sorts `latest` (createdAt desc), `price-asc`, `price-desc`, `harvest-asc`) and `GET /batches/:id` (real details; decide whether non-open batches remain viewable for history or return 404).
+  - **Ownership:** operator routes must scope by the fresh `req.user.id` (`operatorId`); never trust `operatorId` in body/query. `GET /batches/mine` (or operator listing) returns only the logged-in operator's batches; edit/delete/status check ownership (`404` when owned by someone else, to avoid leaking).
+  - **Stock:** `availableKg = totalKg` on create; only decremented after validated payment (later phase) with an atomic conditional update (`{ _id, status: "open", availableKg: { $gte: qty } }` → `$inc: { availableKg: -qty }`) to prevent overselling; at `0` batch is Sold Out and cannot be ordered. `availableKg` is never client-writable.
+  - **Update/Edit:** only the owner and only while `status === "open"`; allow editing title/description/image/district/harvestDate/totalKg/pricePerKg/minOrderKg/deliveryCharge (not cropId? decide; simplest: keep cropId/cropName/category immutable after creation or re-validate crop); `totalKg` cannot be set below kg already sold; recalculate `availableKg = newTotalKg - soldKg` (sold kg = `totalKg - availableKg`, or sum of confirmed orders later). Non-open → reject (`400`/`409`). Re-run same field validation as create.
+  - **Status transitions:** owner-only `PATCH /batches/:id/status`: `open → dispatched`, `open → cancelled`, `dispatched → delivered`; `delivered` and `cancelled` are final; reject everything else. When the orders module exists, update orders in the same operation (confirmed → dispatched / cancelled + `paymentStatus: "refund_pending"` / dispatched → delivered).
+  - **Delete:** owner-only, only when no confirmed orders exist (requires `Order.exists({ batchId, status: "confirmed" })` once the `orders` module exists). Recommendation: implement edit/status now; add delete guard together with the orders module, or return a safe guard until orders exist.
+- **Pending FS02 crop reference-integrity items and how the plan resolves them:**
+  1. Add `cropId` to `batch.model.js` → done in the final schema step (required ObjectId ref `Crop`).
+  2. Load/validate active crop and copy `cropName`/`category` on create → in the create-batch service update.
+  3. Always set `cropId` on new batches; backfill legacy docs → current DB has 0 batches, so no backfill needed now; optional one-off script only if deployed data exists.
+  4. Rename/category sync decision → recommend batches keep creation-time snapshot values for history, with `cropId` as the live reference; optionally sync `cropName`/`category` on crop update for all batches via `updateMany({ cropId: crop._id }, ...)` for consistent display. Decide in the final batch phase; crop delete protection already works via `cropId`.
+  5. Indexes on `batches.cropId`/`cropName` → optional idempotent `ensureBatchIndexes()` (e.g. `{ cropId: 1 }`, `{ operatorId: 1 }`, `{ status: 1, createdAt: -1 }`), wired in `index.js` like crops; no unique index needed.
+  6. Crop rename + legacy sync sequential (no transaction) → with 0 legacy docs not urgent; note as accepted limitation or use a try/catch-safe order later.
+- **Recommended simplest implementation plan (next phases):**
+  1. **Final Batch model + indexes:** rewrite `batch.model.js` with the final fields/enums/defaults/validators listed above; keep collection options; optional `ensureBatchIndexes()`; update `index.js` if indexes are added.
+  2. **Create batch API update:** rewrite `createBatch` for the final payload (cropId, title, description, image, district, harvestDate, totalKg, pricePerKg, minOrderKg, deliveryCharge); load active crop; copy cropName/category; copy operator identity/email/farm from `req.user`; server-set `availableKg = totalKg`, `status = "open"`; return final shape (string `_id`, `cropId`, `operatorId`). Update the client Add Batch form (crop dropdown from `GET /crops/active`, new fields) in the same or the immediate next phase so the current form does not break.
+  3. **Read APIs:** public `GET /batches` (open only, 9/page, search/filter/sort matching `src/lib/batch-query.ts`) and `GET /batches/:id`; operator `GET /batches/mine`. Replace the client's mock batch service with these endpoints in a later frontend phase.
+  4. **Operator actions:** `PATCH /batches/:id` (owner, open only, `totalKg >= soldKg`), `PATCH /batches/:id/status` (owner, allowed transitions), and `DELETE /batches/:id` once the orders module provides the confirmed-order guard.
+  5. **Orders/payments alignment:** atomic `availableKg` decrement on validated payment, order-status sync on batch transitions/cancel, and `GET /admin/batches` read-only listing for admins (can reuse `GET /batches` query helpers).
+- **Suggested commit message:** `docs: record existing harvest batch audit and final schema plan`
+- **Recommended next phase:** implement the final Batch Mongoose model/indexes + updated create batch API with active-crop validation (FS04.2), then public/operator read APIs and the updated Add Batch form.
+
+### Phase FS04.2 — Final Harvest Batch Model (complete)
+
+- **Status:** Complete. Server-only phase in `krishi-haat-server`: replaced the transitional Batch Mongoose schema in `src/modules/batches/batch.model.js` with the final assignment schema. No routes, controllers, services, frontend code, packages, indexes, migrations, or database records were changed.
+- **Files modified (server repo):** `src/modules/batches/batch.model.js` only (plus shared docs `AGENTS.md`, `PROJECT_REQUIREMENTS.md`).
+- **Final schema (`batchSchema`, collection `"batches"`, `versionKey: false`, `autoIndex: false`, compiled-model reuse preserved):**
+  - `cropId`: required ObjectId, `ref: "Crop"` — live reference to the master crop.
+  - `cropName`: required trimmed String (snapshot); `category`: required String with `enum: CROP_CATEGORIES` imported from `../crops/crop.model.js` (snapshot, reuses the existing six-category enum).
+  - `title`, `description`, `image`, `district`: required trimmed Strings.
+  - `harvestDate`: required Date.
+  - `totalKg`: required Number, `> 0`.
+  - `availableKg`: required Number, `>= 0` and `<= totalKg` (cross-field validator).
+  - `pricePerKg`: required Number, `> 0`.
+  - `minOrderKg`: required Number, `> 0` and `<= totalKg` (cross-field validator).
+  - `deliveryCharge`: required Number, `>= 0`.
+  - `status`: enum `["open", "dispatched", "delivered", "cancelled"]`, default `"open"`.
+  - `operatorId`: required ObjectId, `ref: "User"`; `operatorName`, `operatorEmail` (trimmed), `farmName`: required Strings.
+  - `createdAt`: Date, default `Date.now`.
+  - Removed old fields: `quantity`, `unit`, `price`. `cropName` and `category` are stored as snapshots (never derived later in the model).
+- **⚠ Temporary incompatibility:** the existing `POST /batches` service (`batch.service.js`) still builds the old transitional payload (`cropName` without `cropId`, `category`, `quantity`, `unit`, `price`), so batch creation will fail validation until FS04.3 updates the service (and the client Add Batch form) to the new schema. Recorded in `PROJECT_REQUIREMENTS.md` section 3.3; do not use batch creation until FS04.3.
+- **Testing performed (basic model validation only; temporary `.tmp-fs042-test.mjs` in the server dir, removed afterward; no database connection/writes): 17/17 checks passed.**
+  - `node --check src/modules/batches/batch.model.js` passed.
+  - Model name `Batch`, collection `batches`, `versionKey: false`, `autoIndex: false`, and no extra indexes declared (`schema.indexes()` returns `[]`).
+  - Valid final document passes `doc.validate()`; `status` defaults to `open`; `createdAt` defaults to a `Date`.
+  - All six categories accepted; invalid category rejected; all four statuses accepted; invalid status rejected.
+  - `cropId` is required ObjectId with ref `Crop`; `operatorId` is required ObjectId with ref `User`; missing each fails validation.
+  - Old `unit`, `quantity`, `price` fields are absent from the schema and stripped from new documents.
+  - Every required string fails when missing and is trimmed when provided; `harvestDate` required and invalid date rejected.
+  - `totalKg` rejects `0`, negative, `NaN`, missing; `pricePerKg` same; `availableKg` accepts `0..totalKg` and rejects negative, `> totalKg`, missing; `minOrderKg` accepts `1..totalKg` and rejects `0`, `> totalKg`, missing; `deliveryCharge` accepts `0+` and rejects negative/missing.
+- **Limitations / not implemented:**
+  - No service-level rules yet: `availableKg = totalKg`, `status = open`, operator fields from fresh `req.user`, active-crop lookup/rejection, `cropName`/`category` copying from the crop, `http(s)` image URL validation, 64-district validation, and ignoring client-supplied `availableKg`/`status`/`operator*` belong to FS04.3.
+  - No indexes added (`autoIndex` stays off; optional `ensureBatchIndexes()` deferred until query endpoints need it).
+  - No migration/backfill (current DB has 0 batch documents); legacy cropName safeguards remain in `crop.service.js`.
+  - Existing `POST /batches` temporarily incompatible until FS04.3 (update service + client Add Batch form).
+- **Suggested commit message:** `feat(server): update Batch model to final assignment schema`
+- **Recommended next phase:** FS04.3 — update the create batch service/API for the final schema with active-crop validation and copy crop/operator snapshots, and update the client Add Batch form accordingly.
+
+### Phase FS04.3 — Create Harvest Batch API (complete)
+
+- **Status:** Complete. Server-only phase in `krishi-haat-server`: updated the existing `POST /batches` create flow for the final Batch model. Only `src/modules/batches/batch.service.js` changed in code (plus shared docs `AGENTS.md`, `PROJECT_REQUIREMENTS.md`). The existing route (`verifyToken` + `verifyOperator`), controller (`201 { message: "Harvest batch created successfully.", batch }`), and final model were reused unchanged. No packages, new files, indexes, migrations, frontend changes, or database records changed (temporary test records removed).
+- **Request fields accepted:** `cropId`, `title`, `description`, `image`, `district`, `harvestDate`, `totalKg`, `pricePerKg`, `minOrderKg`, `deliveryCharge`. All server-owned/copied fields supplied by the client (`availableKg`, `status`, `operatorId`, `operatorName`, `operatorEmail`, `farmName`, `cropName`, `category`, `createdAt`) are ignored.
+- **Validation (`400` with specific messages unless noted):**
+  - Body must be a JSON object (arrays treated as empty).
+  - `cropId`: valid ObjectId string → otherwise `400 "Invalid crop id."`; valid but missing crop → `404 "Crop not found."`; inactive crop (`isActive` not true) → `400 "This crop is inactive and cannot be used for new harvest batches."`.
+  - `title`/`description`: required non-empty trimmed strings (`"Please provide a batch title."` / `"Please provide a batch description."`).
+  - `image`: required absolute `http://`/`https://` URL with hostname, no spaces or `<>` (same rule as crop images) → `400 "Please provide a valid batch image URL starting with http:// or https://."`.
+  - `district`: trimmed exact match against the 64-district list (server copy kept in sync with client `src/lib/districts.ts`) → `400 "Please select a valid district."`.
+  - `harvestDate`: required valid date strictly in the future → `400 "Please provide a valid harvest date."` or `400 "Harvest date must be in the future."`.
+  - `totalKg`, `pricePerKg`, `minOrderKg`: must be JSON numbers (strings rejected) greater than zero; `minOrderKg <= totalKg` → specific messages including `"Minimum order kg cannot be greater than total kg."`.
+  - `deliveryCharge`: must be a finite number → `"Please provide a valid delivery charge."`; negative → `"Delivery charge cannot be negative."`.
+- **Server-controlled creation:**
+  - Loads the crop with `Crop.findById(cropId).lean()`; stores `cropId` and copies `cropName` and `category` as snapshots from the stored crop (never from the client).
+  - Takes `operatorId`, `operatorName`, `operatorEmail`, and `farmName` from the fresh MongoDB `req.user` set by `verifyToken` (not from the client).
+  - Sets `availableKg = totalKg`, `status = "open"`, and `createdAt = new Date()` on the server.
+  - Success response unchanged: `201 { message: "Harvest batch created successfully.", batch }`; `batch` has string `_id`, `cropId`, and `operatorId`, dates serialized, and no `__v`.
+  - Mongoose `ValidationError`/`CastError` → `400 "Please provide valid batch information."`; disconnected DB → `503 "Database is not connected yet."`; unexpected failure logs only `error.name` and returns `500 "Could not create the harvest batch."`.
+- **Testing performed (temporary `.tmp-fs043-test.mjs` in server dir, removed afterward; isolated server on port 5098 with real env; temporary `b_fs043_*` BetterAuth accounts created through dev server on 3000 with roles changed in MongoDB after JWT issuance; temporary crops/batches removed): 52/52 checks passed.**
+  - `node --check src/modules/batches/batch.service.js` passed.
+  - Authorization: no token → `401 "Please log in to continue."`; malformed token → `401`; buyer and admin → `403 "Only operator accounts can create batches."`; unverified operator → `403` exact pending-verification message; no batches created by failed attempts.
+  - Successful creation (verified operator): `201` with exact message and fields; client-spoofed `cropName`/`category`/`availableKg`/`status`/`operator*`/`createdAt` ignored; `cropName`/`category` matched stored crop; operator fields matched fresh DB user; `availableKg === totalKg`; strings trimmed; DB doc had ObjectId `cropId`/`operatorId`, `status: "open"`, fresh `createdAt`, no `__v`.
+  - Boundary values accepted: `minOrderKg === totalKg`, `deliveryCharge: 0`, client `availableKg: 999` ignored and stored as `totalKg`.
+  - Inactive crop → `400` exact message; unknown valid cropId → `404 "Crop not found."`; invalid cropId variants (`undefined`, empty, non-hex, number, null, array) → `400 "Invalid crop id."`; JSON array body → `400 "Invalid crop id."`.
+  - All invalid title/description/image (plain text, ftp, javascript, protocol-relative, data, spaces, angle brackets, number)/district/date/numeric cases returned the expected `400` messages and created no extra batches.
+  - Crop delete protection regression: deleting the active crop after batch creation (batch now stores ObjectId `cropId`) → `409 "This crop cannot be deleted because one or more batches are using it."`.
+  - Direct service call while DB disconnected → `503 "Database is not connected yet."`.
+  - Cleanup verified: temp users/sessions/accounts/crops/batches removed; DB back to 4 users, 2 sessions, 6 accounts, 0 crops, 0 batches; test server on 5098 stopped; existing dev server (3000) and backend (5000) left untouched.
+- **Remaining crop reference-integrity limitations / follow-ups:**
+  - Snapshot fields (`cropName`, `category`) are copied at creation and are not auto-updated when an admin renames a crop or changes its category; crop rename currently syncs only legacy batches without `cropId`. Decide snapshot-vs-sync in a later phase.
+  - Active-crop validation happens only at batch creation; deactivating a crop later does not change or block existing batches (as intended).
+  - Crop lookup and batch insert are separate operations without a transaction, so a crop could theoretically be deactivated/deleted between validation and insert (tiny race; no existing docs affected).
+  - No indexes on `batches.cropId`/`operatorId`/`status` yet (`autoIndex` off); add later when list/query APIs need them.
+  - New batches always store `cropId`; legacy `cropName`-only batches remain protected from crop deletion in `crop.service.js`; current DB has 0 batches so no backfill needed.
+  - Server duplicates the 64-district list; keep it in sync with client `src/lib/districts.ts`.
+  - **Client Add Batch form is still the old transitional form** (`cropName`, `category`, `quantity`, `unit`, `price`); it was intentionally not changed in this server-only phase and must be updated to the new payload (crop dropdown from `GET /crops/active`, title/description/image/district/harvestDate/totalKg/pricePerKg/minOrderKg/deliveryCharge, ideally image upload) before batch creation works from the UI.
+- **Suggested commit message:** `feat(server): update create batch API for final schema and active crop validation`
+- **Recommended next phase:** update the client Add Batch form to the final create API payload, then implement public/operator batch read APIs (`GET /batches`, `GET /batches/:id`, `GET /batches/mine`).
+
+### Phase FS04.4 — Operator My Batches API (complete)
+
+- **Status:** Complete. Server-only phase in `krishi-haat-server`: added `GET /batches/my-batches` to the existing batch module. Files modified: `src/modules/batches/batch.route.js`, `batch.controller.js`, `batch.service.js`, and `src/middleware/verifyOperator.js` (plus shared docs `AGENTS.md`, `PROJECT_REQUIREMENTS.md`). No new files, packages, indexes, migrations, frontend changes, or database records changed (temporary test records removed).
+- **Endpoint (`GET /batches/my-batches`, no `/api` prefix):**
+  - Middleware: `verifyToken` + new `verifyOperatorRole` export in `verifyOperator.js`. `verifyOperatorRole` requires `req.user` (401) and `role === "operator"` (403 `"Operator access is required."`) but intentionally does **not** require `isVerified`, so unverified operators can view batches they already own. `verifyOperator` (verified-only) is unchanged and still guards `POST /batches`.
+  - Controller `listMyBatches` calls `getBatchesByOperator(req.user.id)` and returns the raw JSON array with status `200` (no wrapper, so empty is `[]`).
+  - Service `getBatchesByOperator(operatorId)`: checks DB connected (`503 "Database is not connected yet."`), validates ObjectId (`400 "Invalid operator id."`, defensive only; `req.user.id` always comes from the fresh DB user), queries `Batch.find({ operatorId }).sort({ createdAt: -1 }).lean()` (all statuses, newest first, no pagination/filter), maps each through existing `toPublicBatch` (string `_id`/`cropId`/`operatorId`, no `__v`), and maps unexpected DB errors to `500 "Could not load your harvest batches."` (logs only `error.name`).
+  - Ownership comes only from the fresh authenticated `req.user.id`; no query/body operator id is accepted. All statuses (`open`, `dispatched`, `delivered`, `cancelled`) are returned.
+- **Testing performed (temporary `.tmp-fs044-test.mjs` in server dir, removed afterward; isolated server on port 5099 with real env; temporary `b_fs044_*` BetterAuth accounts (buyer, admin, 4 operators) created through dev server on 3000 with roles/verification changed in MongoDB after JWT issuance; 1 temp active crop and 6 temp batches removed): 13/13 checks passed.**
+  - `node --check` passed for all four modified server files.
+  - Authorization: no token → `401 "Please log in to continue."`; malformed token → `401`; buyer and admin → `403 "Operator access is required."`.
+  - Ownership isolation: operator A (3 batches) received only A's batches; operator B (2 batches) received only B's batches; foreign batches never leaked; operator IDs/names/emails/farms matched the authenticated owner.
+  - Sorting: deterministic `createdAt` values confirmed newest-first order (`newest`, `middle`, `old`).
+  - Statuses included: operator A list returned `open`, `dispatched`, `delivered`; operator B list returned `open`, `cancelled` (cancelled batch included).
+  - Empty result: operator C with no batches → `200 []` (exact body `[]`), verified 0 DB batches for C.
+  - Unverified operator: admin unverified operator D through existing `PATCH /admin/users/:id/unverify`; D's existing JWT then listed D's existing batch (`200`), while `POST /batches` with the same JWT still returned `403` exact pending-verification message and created no new batch; after re-verifying via `PATCH /admin/users/:id/verify`, listing still returned the same single batch.
+  - Listing made no data changes (temp batch count stayed 6); every returned batch had string `_id`/`cropId`/`operatorId`, correct crop snapshots, and no `__v`.
+  - Direct service call while DB disconnected → `503 "Database is not connected yet."`.
+  - Cleanup verified: temp users/sessions/accounts/crop/batches removed; DB back to 4 users, 2 sessions, 6 accounts, 0 crops, 0 batches; test server on 5099 stopped; existing dev server (3000) and backend (5000) left untouched.
+- **Limitations / follow-ups:**
+  - Frontend My Batches page (`/dashboard/operator/my-batches`) is still not implemented; only the backend list API exists.
+  - No pagination, status filter, search, or sorting options (intentionally out of scope); endpoint always returns all owned batches sorted newest `createdAt` first.
+  - No index on `batches.operatorId` / `createdAt` yet (`autoIndex` off); add when list/query endpoints need indexing.
+  - Legacy batches with `operatorId` stored as a String (old transitional schema; none exist in current DB) would not match the ObjectId query and would need migration/backfill.
+  - No batch edit/delete/status endpoints yet; no `/api` prefix migration yet.
+- **Suggested commit message:** `feat(server): add operator my-batches listing API`
+- **Recommended next phase:** update the client Add Batch form to the final create API payload, implement the operator My Batches page against `GET /batches/my-batches`, and add the remaining batch edit/status/delete APIs.
+
+### Phase FS04.5.1 — Update Harvest Batch API (complete)
+
+- **Status:** Complete. Server-only phase in `krishi-haat-server`: added `PATCH /batches/:id` to the existing batch module. Files modified: `src/modules/batches/batch.route.js`, `batch.controller.js`, `batch.service.js` (plus shared docs `AGENTS.md`, `PROJECT_REQUIREMENTS.md`). No new files, packages, indexes, migrations, frontend changes, or database records changed (temporary test records removed).
+- **Endpoint (`PATCH /batches/:id`, no `/api` prefix):**
+  - Middleware: `verifyToken` + `verifyOperatorRole` (operator role, verified or unverified — consistent with `GET /batches/my-batches`; creating batches still uses verified-only `verifyOperator`). Ownership is enforced in the service using the fresh `req.user.id`.
+  - Controller `editBatch` calls `updateBatchById(req.user.id, req.params.id, req.body)` and returns `200 { message: "Harvest batch updated successfully.", batch }` with string `_id`/`cropId`/`operatorId`, no `__v`.
+  - Error responses: invalid ObjectId → `400 "Invalid batch id."`; missing batch → `404 "Batch not found."`; batch owned by another operator → `403 "You can only edit your own harvest batches."`; batch status not `open` → `409 "Only open harvest batches can be edited."`.
+- **Editable fields & body rules:**
+  - Allowed: `title`, `description`, `image`, `district`, `harvestDate`, `totalKg`, `pricePerKg`, `minOrderKg`, `deliveryCharge`.
+  - Empty/non-object/array body → `400 "Please provide at least one field to update."`.
+  - Any non-editable or unknown field (`cropId`, `cropName`, `category`, `availableKg`, `status`, `operatorId`, `operatorName`, `operatorEmail`, `farmName`, `createdAt`, `_id`, `foo`, or a mix with valid fields) → `400 "Only title, description, image, district, harvestDate, totalKg, pricePerKg, minOrderKg, and deliveryCharge can be updated."`; nothing is saved.
+  - Field values reuse the existing create parsers/messages: trimmed required title/description, absolute `http(s)` image URL, exact 64-district match, valid future harvest date, positive JSON-number `totalKg`/`pricePerKg`/`minOrderKg`, `minOrderKg <= totalKg`, `deliveryCharge` finite `>= 0` (non-number → `"Please provide a valid delivery charge."`, negative → `"Delivery charge cannot be negative."`).
+  - Crop reference/snapshots (`cropId`, `cropName`, `category`), operator identity, `status`, `createdAt`, and `_id` stay unchanged.
+- **Stock rules:**
+  - `soldKg = batch.totalKg - batch.availableKg` is computed from the stored batch only; client never supplies it.
+  - Effective `totalKg` (provided or stored) must be `>= soldKg`, otherwise `400 "Total kg cannot be set below the kg already sold."`.
+  - When `totalKg` changes, the server recalculates `availableKg = nextTotalKg - soldKg`; `availableKg` sent by the client is rejected as a non-editable field.
+  - `minOrderKg` is checked against the effective `totalKg` whether or not both are in the same request.
+  - Persisted through the Mongoose document (`save()`), keeping schema validators; `ValidationError`/`CastError` → `400 "Please provide valid batch information."`; disconnected DB → `503 "Database is not connected yet."`; unexpected failures log only `error.name` → `500 "Could not update the harvest batch."`.
+- **Concurrency limitations to address before payment integration:**
+  - `updateBatchById` is read-modify-write (`findById` → ownership/status checks → stock calculation → `save()`) without a transaction or conditional atomic update. If a payment confirmation decrements `availableKg` (or another edit/status change runs) between the read and the save, the save can overwrite the newer stock with `nextTotalKg - staleSoldKg` (lost update).
+  - The ownership/status check and the write are not atomic; a status transition could interleave after the `open` check.
+  - Before implementing Stripe payment stock decrement: wrap multi-document stock/order updates in MongoDB transactions where supported and/or use atomic conditional updates (`status: "open"`, expected `totalKg`/`availableKg` or a version field) with retry on conflict, so orders and edits cannot oversell or overwrite each other. Also consider preventing/reconciling `totalKg` edits while an order payment is in flight.
+- **Testing performed (temporary `.tmp-fs0451-test.mjs` in server dir, removed afterward; isolated server on port 5101 with real env; temporary `b_fs0451_*` buyer/admin/2 operators created through the dev server on 3000 with roles/verification changed in MongoDB after JWT issuance so tokens kept stale claims; 1 temp crop and 5 temp batches removed): 24/24 checks passed.**
+  - `node --check` passed for all three modified server files.
+  - Authorization: no token → `401 "Please log in to continue."`; malformed token → `401`; buyer and admin → `403 "Operator access is required."`.
+  - Validation: invalid id → `400 "Invalid batch id."`; missing → `404 "Batch not found."`; empty and array bodies → `400`; all non-editable/unknown fields individually and mixed with a valid field → `400` with no partial save; invalid values for every editable field returned the expected field-specific `400` messages and left the raw batch document unchanged.
+  - Ownership/status: operator B editing operator A's open batch → `403` exact message and unchanged document; `dispatched`, `delivered`, and `cancelled` batches → `409` exact message and unchanged documents; operator B editing their own open batch → `200`.
+  - Successful edits: partial title edit trimmed and changed only `title` in the raw DB document; multi-field edit trimmed/updated description, image, district, harvestDate, pricePerKg, minOrderKg, and deliveryCharge `0` while preserving crop/operator/status/`createdAt`/`totalKg`/`availableKg` and returning string IDs with no `__v`.
+  - Stock: with a simulated 30 kg sold (`totalKg 100`, `availableKg 70`), `totalKg: 80` → `availableKg: 50`; `totalKg: 30` → `availableKg: 0` allowed; `totalKg: 29` → `400` exact stock message and unchanged; `totalKg: 60, minOrderKg: 20` → `availableKg: 30`; `minOrderKg` conflicts against effective `totalKg` rejected in both directions and unchanged; `availableKg` supplied alone or with `totalKg` → `400` non-editable message; `totalKg: 40` → `availableKg: 10`.
+  - Unverified operator: after admin unverify, the same operator still received `200` on own batch edit (`deliveryCharge: 55`) and `GET /batches/my-batches`, while `POST /batches` stayed `403` exact pending-verification message; re-verified afterward.
+  - Regression: crop delete protection still returned `409` for the crop referenced by batches; non-editable fields still matched original creation values; direct service call while DB disconnected → `503 "Database is not connected yet."`.
+  - Cleanup verified: temp users/sessions/accounts/crop/batches removed; DB back to baseline (4 users, 2 sessions, 6 accounts, 0 crops, 0 batches); test server on 5101 stopped; existing dev server (3000) and backend (5000) left untouched.
+- **Limitations / follow-ups:**
+  - No status-change (`PATCH /batches/:id/status`) or delete APIs yet; no frontend batch edit UI yet.
+  - Unverified operators can edit their existing open batches (matches their ability to view them); only new batch creation requires verification. If product rules should block edits while unverified, switch the route to a verified-only guard later.
+  - Non-editable fields are rejected rather than ignored, so clients must send only changed editable fields.
+  - Snapshots (`cropName`, `category`) still do not sync on crop rename/category changes; no indexes on `batches.operatorId`/`status` yet; district list still duplicated server-side.
+  - No automated test files committed; verification used a temporary script removed afterward.
+- **Suggested commit message:** `feat(server): add harvest batch update API with ownership and stock rules`
+- **Recommended next phase:** batch status transition API (`PATCH /batches/:id/status`) following the Batch Status Rules, then update the client Add Batch form and build the operator My Batches page/edit flow.
+
+### Phase FS04.5.2 — Batch Status Update API (complete)
+
+- **Status:** Complete. Server-only phase in `krishi-haat-server`: added `PATCH /batches/:id/status` to the existing batch module. Files modified: `src/modules/batches/batch.route.js`, `batch.controller.js`, `batch.service.js` (plus shared docs `AGENTS.md`, `PROJECT_REQUIREMENTS.md`). No new files, packages, indexes, migrations, frontend changes, or database records changed (temporary test records removed).
+- **Endpoint (`PATCH /batches/:id/status`, no `/api` prefix):**
+  - Middleware: `verifyToken` + `verifyOperatorRole` (operator role, verified or unverified — consistent with view/edit; new batch creation still uses verified-only `verifyOperator`). Ownership is enforced in the service using the fresh `req.user.id`.
+  - Controller `editBatchStatus` calls `updateBatchStatusById(req.user.id, req.params.id, req.body)` and returns `200 { message: "Harvest batch status updated successfully.", batch }` with string `_id`/`cropId`/`operatorId`, no `__v`.
+  - Auth/role errors: no/malformed token → `401 "Please log in to continue."`; buyer/admin → `403 "Operator access is required."`.
+  - Id/not-found: invalid ObjectId → `400 "Invalid batch id."`; missing batch → `404 "Batch not found."`.
+  - Ownership: only the batch owner can update status; another operator → `403 "You can only update the status of your own harvest batches."` (checked before transition validation).
+- **Request body rules:**
+  - Only the `status` field is accepted. Any other field (including mixed with a valid `status`, e.g. `title`, `availableKg`, `totalKg`, `operatorId`, `cropId`) → `400 "Only the batch status can be updated."`.
+  - Missing `status` or empty/array body → `400 "Please provide a batch status."`.
+  - `status` must be an exact string among `open | dispatched | delivered | cancelled` (no trimming/case folding) → otherwise `400 "Batch status must be one of: open, dispatched, delivered, cancelled."`.
+  - Note: a raw JSON `null` body is rejected by Express's strict JSON body parser before reaching the route (`500 "Internal server error."` via the existing global error handler); this is pre-existing app behavior and was not changed.
+- **Transition rules (server-enforced):**
+  - Allowed: `open → dispatched`, `open → cancelled`, `dispatched → delivered`.
+  - `delivered` and `cancelled` are final: any requested change → `409 "This batch has a final status and cannot be changed."`.
+  - All other transitions (`open → delivered`, `open → open`, `dispatched → cancelled`, `dispatched → open`, etc.) → `409 Cannot change batch status from "<current>" to "<requested>".`.
+- **Conditional atomic update:**
+  - After reading the current batch for ownership/transition checks, the write is a single `Batch.findOneAndUpdate({ _id: batchId, operatorId: userId, status: batch.status }, { $set: { status: requestedStatus } }, { returnDocument: "after", runValidators: true })` — matching batch id, owner, and current status atomically.
+  - Only `$set: { status: requestedStatus }` is written; stock (`availableKg`, `totalKg`), crop snapshots, operator identity, `createdAt`, and all other fields are untouched.
+  - If the conditional update matches nothing (concurrent change), the service re-reads the batch: missing → `404`, owner mismatch → `403`, new status final → `409` final message, otherwise `409 "Batch status changed while updating. Please refresh and try again."`.
+  - Disconnected DB → `503 "Database is not connected yet."`; Mongoose `ValidationError`/`CastError` → `400 "Please provide valid batch information."`; unexpected error logs only `error.name` → `500 "Could not update the harvest batch status."`.
+- **Pending order-status / payment requirements (must be completed when the Orders module is implemented):**
+  - `open → dispatched`: all confirmed orders for the batch must move to `dispatched`.
+  - `open → cancelled`: all confirmed orders must move to `cancelled` with `paymentStatus: "refund_pending"`; Stripe refund flow/handling still to be implemented.
+  - `dispatched → delivered`: dispatched orders must move to `delivered` (per the assignment status table).
+  - The batch status change and its order updates must happen atomically (MongoDB transaction where supported) or through a coordinated retry/idempotent process; current endpoint updates only the batch document because `orders`/`payments` modules do not exist yet.
+  - Must handle in-flight/unpaid `pending` orders, `failed`/`cancelled` orders, and payment records; prevent races between status changes and order creation/payment stock decrement; once a batch is no longer `open`, new orders must be rejected (already covered by the future order rule).
+  - Consider whether operators should be allowed to cancel a batch with confirmed paid orders before Stripe refund support is live; the cancellation policy/refund handling must be finalized in the payment phase.
+- **Testing performed (temporary `.tmp-fs0452-test.mjs` in server dir, removed afterward; isolated server on port 5102 with real env; temporary `b_fs0452_*` buyer/admin/2 operators created through the dev server on 3000 with roles/verification changed in MongoDB after JWT issuance so tokens kept stale claims; 1 temp crop and 10 temp batches removed): 20/20 checks passed.**
+  - `node --check` passed for all three modified server files.
+  - Authorization: no token → `401 "Please log in to continue."`; malformed token → `401`; buyer and admin → `403 "Operator access is required."`.
+  - Id/validation: invalid id → `400 "Invalid batch id."`; missing → `404 "Batch not found."`; empty/array bodies, non-status fields, valid status mixed with non-status fields, non-string/null/empty/unknown/whitespace-padded status values → expected `400` messages and raw batch unchanged.
+  - Ownership: operator B trying to set operator A's batch status (including an invalid transition target) → `403` ownership message and unchanged document; another operator updating their own batch → `200`.
+  - Invalid transitions: `open → delivered`, `open → open`, `dispatched → cancelled`, `dispatched → open` → `409` exact transition message and unchanged documents; every attempt (`open`, `dispatched`, `delivered`, `cancelled`) on `delivered` and `cancelled` batches → `409` final-status message and unchanged documents.
+  - Valid transitions: `open → dispatched → delivered` chain, `open → cancelled`, and `dispatched → delivered` each returned `200` with the exact message/shape (string IDs, no `__v`); raw DB comparison showed only `status` changed (stock, crop snapshots, operator fields, `createdAt` untouched); finalized batches rejected further changes; with simulated partial sale (`availableKg: 40`), `open → dispatched` kept `availableKg: 40` and `totalKg: 100`.
+  - Regression/edge: `GET /batches/my-batches` reflected new statuses; unverified operator could update own batch status while `POST /batches` stayed `403` exact pending message; two simultaneous identical `open → dispatched` requests produced exactly one `200` and one `409`, leaving status `dispatched` with all other fields unchanged (proves atomic conditional update); `PATCH /batches/:id` edit regression on an open batch passed; direct service call with DB disconnected → `503 "Database is not connected yet."`.
+  - Cleanup verified: temp users/sessions/accounts/crop/batches removed; DB back to baseline (4 users, 2 sessions, 6 accounts, 0 crops, 0 batches); test server on 5102 stopped; existing dev server (3000) and backend (5000) left untouched.
+- **Limitations / follow-ups:**
+  - Order-status synchronization, cancellation order updates, and refund handling are pending with the Orders/payments (Stripe) module.
+  - No delete API yet; no frontend status-action UI yet.
+  - Unverified operators can update the status of their existing batches (consistent with viewing/editing); only new batch creation requires verification.
+  - No status-change audit history; no indexes on `batches.status`/`operatorId` yet.
+  - No automated test files committed; verification used a temporary script removed afterward.
+- **Suggested commit message:** `feat(server): add harvest batch status update API with atomic transitions`
+- **Recommended next phase:** update the client Add Batch form, build the operator My Batches page with edit/status/delete actions, then implement the Orders module with batch-order synchronization and Stripe payments.
+
+### Phase FS04.5.3 — Delete Harvest Batch API (complete)
+
+- **Status:** Complete. Server-only phase in `krishi-haat-server`: added `DELETE /batches/:id` to the existing batch module. Files modified: `src/modules/batches/batch.route.js`, `batch.controller.js`, `batch.service.js` (plus shared docs `AGENTS.md`, `PROJECT_REQUIREMENTS.md`). No new files, packages, indexes, migrations, frontend changes, Order model, or database records changed (temporary test records removed).
+- **Endpoint (`DELETE /batches/:id`, no `/api` prefix):**
+  - Middleware: `verifyToken` + `verifyOperatorRole` (operator role, verified or unverified — consistent with view/edit/status). Ownership is enforced in the service using the fresh `req.user.id`.
+  - Controller `removeBatch` calls `deleteBatchById(req.user.id, req.params.id)` and returns `200 { message: "Harvest batch deleted successfully." }`.
+  - Auth/role errors: no/malformed token → `401 "Please log in to continue."`; buyer/admin → `403 "Operator access is required."`.
+  - Id/not-found: invalid ObjectId → `400 "Invalid batch id."`; missing batch → `404 "Batch not found."`.
+  - Ownership: only the batch owner can delete; another operator → `403 "You can only delete your own harvest batches."` (checked before sold-stock protection).
+- **Temporary sold-stock protection:**
+  - If `availableKg < totalKg` → `409 "This batch cannot be deleted because some stock has already been sold."` and the batch is unchanged. Applies to partially sold (`0 < availableKg < totalKg`) and fully sold (`availableKg === 0`) batches.
+  - Status alone does not block deletion: an unsold batch with `status: "dispatched"` was successfully deleted in testing.
+  - This is explicitly temporary protection. **Mandatory Orders-module guard (recorded):** once the Orders module exists, `DELETE /batches/:id` must also be blocked whenever any confirmed order exists for the batch, even if stock values would otherwise pass.
+- **Conditional atomic delete:**
+  - After reading the batch for ownership and sold-stock checks, the write is a single `Batch.findOneAndDelete({ _id: batchId, operatorId: userId, totalKg: batch.totalKg, availableKg: batch.availableKg }).lean()`, matching batch id, owner, and the unchanged stock values atomically.
+  - If the conditional delete matches nothing (concurrent change/removal), the service re-reads the batch and returns `404 "Batch not found."`, `403` ownership message, the sold-stock `409`, or `409 "Batch changed while deleting. Please try again."`.
+  - Disconnected DB → `503 "Database is not connected yet."`; Mongoose `ValidationError`/`CastError` → `400 "Please provide valid batch information."`; unexpected error logs only `error.name` → `500 "Could not delete the harvest batch."`.
+- **Pending Orders-phase requirements (recorded in `PROJECT_REQUIREMENTS.md`):**
+  - Mandatory confirmed-order deletion guard on `DELETE /batches/:id` (temporary sold-stock check is not sufficient once orders exist).
+  - From FS04.5.2: order-status synchronization on `open → dispatched`, `open → cancelled` (`refund_pending` + Stripe refund handling), and `dispatched → delivered`, coordinated atomically with batch status changes.
+  - From FS04.5.1–FS04.5.3: concurrency-safe stock decrement coordinated with batch edit/status/delete and in-flight orders before Stripe payment integration.
+- **Testing performed (temporary `.tmp-fs0453-test.mjs` in server dir, removed afterward; isolated server on port 5103 with real env; temporary `b_fs0453_*` buyer/admin/2 operators created through the dev server on 3000 with roles/verification changed in MongoDB after JWT issuance so tokens kept stale `user` claims; 1 temp crop and 8 temp batches removed): 18/18 checks passed.**
+  - `node --check` passed for all three modified server files.
+  - Authorization: no token → `401 "Please log in to continue."`; malformed token → `401`; buyer and admin → `403 "Operator access is required."`; rejected attempts left the batch unchanged.
+  - Id/not-found: invalid id → `400 "Invalid batch id."`; missing batch → `404 "Batch not found."`.
+  - Ownership: operator B deleting operator A's unsold batch → `403` exact ownership message and unchanged document; ownership checked before sold-stock protection (foreign partially sold batch → `403`, not `409`) and unchanged.
+  - Sold-stock protection: partially sold (`availableKg 70` / `totalKg 100`) and fully sold (`availableKg 0` / `totalKg 100`) batches → `409` exact message and unchanged raw documents.
+  - Successful deletion: owner deleting an unsold batch → `200 { message: "Harvest batch deleted successfully." }`, raw document removed, second delete → `404`; unsold `dispatched` batch also deletable; another operator's own unsold batch deleted successfully; `GET /batches/my-batches` no longer lists deleted batches while rejected/kept batches remain.
+  - Unverified operator: after admin unverify, the same operator deleted their own unsold batch (`200`), while `POST /batches` stayed `403` exact pending-verification message; re-verified afterward.
+  - Concurrency: two simultaneous identical deletes produced exactly one `200` and one `404`, leaving the batch removed (proves conditional atomic delete).
+  - Regressions: rejected batches kept stock values; `PATCH /batches/:id/status` on a kept open batch still worked; deleting the crop referenced by remaining batches still returned `409` exact in-use message; direct service call with DB disconnected → `503 "Database is not connected yet."`.
+  - Cleanup verified: temp users/sessions/accounts/crop/batches removed; DB back to baseline (4 users, 2 sessions, 6 accounts, 0 crops, 0 batches); test server on 5103 stopped; existing dev server (3000) and backend (5000) left untouched.
+- **Limitations / follow-ups:**
+  - Mandatory confirmed-order deletion guard is pending the Orders module; current `availableKg < totalKg` check is temporary protection only (e.g. it does not inspect orders, and an order could exist in an unusual state where stock was not yet decremented — not possible today because no Orders module exists).
+  - No frontend delete UI yet; no delete confirmation modal wired.
+  - Unverified operators can delete their own unsold existing batches (consistent with viewing/editing/status); only new batch creation requires verification.
+  - Status alone does not prevent deletion of unsold batches; confirm product intent when Orders module and UI are added.
+  - No delete audit history; no indexes on `batches.status`/`operatorId` yet.
+  - No automated test files committed; verification used a temporary script removed afterward.
+- **Suggested commit message:** `feat(server): add harvest batch delete API with ownership and sold-stock protection`
+- **Recommended next phase:** update the client Add Batch form to the final payload, build the operator My Batches page with edit/status/delete actions, then implement the Orders module with confirmed-order delete guard, batch-order synchronization, atomic stock decrement, and Stripe payments.
+
+### Phase FS04.6.1 — Add Harvest Batch Form (complete)
+
+- Moved the verified-operator Add Batch page to `/dashboard/operator/add-batch` and updated the operator dashboard and sidebar links. The page passes the authenticated operator name, email, and farm name to the form as read-only fields.
+- The form uses HeroUI, React Icons, Tailwind, the shared district list, and the existing image validator. It loads active crops with loading, empty, and retry states.
+- Check form displays inline validation without a create request. Total kg, price per kg, and minimum order kg must be positive, minimum order kg cannot exceed total kg, and delivery charge can be zero. Image handling is local file selection and validation. Create Batch stays disabled until FS04.6.3.
+- Verification included targeted ESLint, TypeScript after refreshing Next.js route types, and headless Edge at 360 px and 1200 px using fixture operator details and a mocked active-crops response. Checked read-only fields, responsive columns, crop options, inline errors, and disabled creation. The running client redirected a signed-out request to login. The authenticated role and verification branches were reviewed in code.
+- Suggested commit message is `feat(operator): complete harvest batch form UI`. Image upload and create API integration are follow-up work.
+
+### Phase FS04.6.2 — Harvest Batch Image Upload (complete)
+
+- The shared `POST /api/uploads/image` route uses `getCurrentUser()` to allow admins and verified operators. It retains the existing multipart request, file rules, and `201 { url }` response used by Add/Edit Crop. The ImgBB key is read in the Next.js server route.
+- The Add Batch form reuses `validateImageFile` and keeps an object URL preview for the selected image. Replacing or removing the file releases the previous URL. The selection holds a deferred `uploadImage` call for FS04.6.3. Check form and image selection make no upload or batch-create requests.
+- Targeted ESLint, TypeScript, and `git diff --check` passed. The running route returned 401 for a signed-out request. An in-memory handler test with mocked users and ImgBB covered 401, 403, invalid files, missing server configuration, and successful admin/verified-operator uploads through the existing helper. Headless Edge verified preview, replacement, removal, object URL cleanup, invalid-file feedback, and disabled creation. No live ImgBB call was made.
+- Suggested commit message is `feat(operator): prepare harvest batch image uploads`. FS04.6.3 will call the deferred upload on valid submission and pass the resulting URL to `POST /batches`.
+
+### Phase FS04.6.3 — Add Batch API Integration (complete)
+
+- Create Batch validates all fields, uploads the selected image using the shared helper, and sends the ten accepted fields to `POST /batches` through `apiFetch`. A submission guard and disabled controls prevent repeat requests while saving. Success shows a HeroUI toast and resets the form. Errors show the API or upload message and preserve the input and image preview.
+- Headless Edge against the running client, Express API, MongoDB, and ImgBB verified live active-crop loading, upload and creation responses, zero delivery charge, success toast and reset, and a single create request for two immediate submit events. It also verified blank-field validation, a simulated upload failure, a real inactive-crop rejection with form values preserved, and denial after the operator lost verification.
+- Verified the database row had `status: "open"`, `availableKg = totalKg`, the authenticated operator and crop snapshots, and a server-generated creation timestamp. The requests contained only the accepted fields. Temporary MongoDB test records were removed.
+- Targeted ESLint, TypeScript, `npm run build`, and `git diff --check` passed.
+- Remaining limitation. If image upload succeeds and batch creation fails, retrying uploads the image again. ImgBB test images and images from failed creates are not deleted automatically.
+- Suggested commit message is `feat(operator): submit harvest batches`. The operator My Batches UI remains pending.
