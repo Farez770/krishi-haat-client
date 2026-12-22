@@ -43,7 +43,8 @@ export default function LoginPage() {
   async function handleEmailLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    const formData = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const formData = new FormData(form);
     const email = String(formData.get("email") || "").trim();
     const password = String(formData.get("password") || "");
 
@@ -82,6 +83,9 @@ export default function LoginPage() {
         return;
       }
 
+      form.reset();
+      setShowPassword(false);
+
       // Ask BetterAuth for a JWT token and save it in the krishi_jwt cookie.
       const token = await fetchJwtToken();
 
@@ -101,8 +105,7 @@ export default function LoginPage() {
       const searchParams = new URLSearchParams(window.location.search);
       const safeRedirect = getSafeRedirect(searchParams.get("redirect"));
 
-      router.push(safeRedirect || dashboardPath(claims?.role));
-      router.refresh();
+      router.replace(safeRedirect || dashboardPath(claims?.role));
     } catch {
       setLoading(false);
       toast.danger("Something went wrong. Please try again.");
@@ -241,7 +244,7 @@ export default function LoginPage() {
                         name="email"
                         type="email"
                         placeholder="Enter your email"
-                        autoComplete="email"
+                        autoComplete="username"
                         className={inputClass}
                       />
                     </div>

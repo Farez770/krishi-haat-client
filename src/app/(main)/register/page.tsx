@@ -59,13 +59,15 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
+  const [photoVersion, setPhotoVersion] = useState(0);
   const submitting = useRef(false);
 
   async function handleEmailSignUp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current) return;
 
-    const formData = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const formData = new FormData(form);
     const name = String(formData.get("name") || "").trim();
     const email = String(formData.get("email") || "").trim();
     const phone = String(formData.get("phone") || "").trim();
@@ -151,6 +153,13 @@ export default function RegisterPage() {
         return;
       }
 
+      form.reset();
+      setRole("user");
+      setShowPassword(false);
+      setShowConfirmPassword(false);
+      setPhoto(null);
+      setPhotoVersion((version) => version + 1);
+
       // Ask BetterAuth for a JWT token and save it in the krishi_jwt cookie.
       const token = await fetchJwtToken();
 
@@ -158,7 +167,7 @@ export default function RegisterPage() {
         toast.danger(
           "Account created, but the JWT token could not be created. Please log in.",
         );
-        router.push("/login");
+        router.replace("/login");
         return;
       }
 
@@ -172,18 +181,16 @@ export default function RegisterPage() {
           }
         } catch (error) {
           toast.danger(error instanceof Error ? `Account created. ${error.message}` : "Account created. Could not save the profile photo.");
-          router.push("/dashboard/profile");
-          router.refresh();
+          router.replace("/dashboard/profile");
           return;
         }
       }
 
       toast.success("Account created successfully.");
 
-      router.push(
+      router.replace(
         role === "operator" ? "/dashboard/operator" : "/dashboard/user",
       );
-      router.refresh();
     } catch {
       toast.danger("Something went wrong. Please try again.");
     } finally {
@@ -287,7 +294,7 @@ export default function RegisterPage() {
                 </div>
 
                 <form onSubmit={handleEmailSignUp} className="mt-3 space-y-2">
-                  <ProfilePhotoPicker disabled={loading} onChange={setPhoto} />
+                  <ProfilePhotoPicker key={photoVersion} disabled={loading} onChange={setPhoto} />
                   <div>
                     <span className="text-sm font-semibold text-green-950">
                       Account Type
@@ -411,7 +418,7 @@ export default function RegisterPage() {
                           name="email"
                           type="email"
                           placeholder="Enter your email"
-                          autoComplete="email"
+                          autoComplete="username"
                           className={inputClass}
                         />
                       </div>

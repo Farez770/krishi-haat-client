@@ -803,3 +803,5 @@ Logout follow-up. Buyer registration and redirect, idle Logout in the dashboard 
 Contrast follow-up. HeroUI's muted text token is separate from the muted surface color. Shared field, action, focus and status colors were adjusted. The Add Crop modal's computed placeholder, Cancel text and close icon contrast ratios were 7.56:1, 7.78:1 and 6.46:1. Its field border measured 4.10:1. The category dropdown, focus ring and modal fit at 390px were checked in the browser.
 
 Operator verification follow-up. Add Batch navigation is available to unverified operators. The route and overview show the same verification warning, and only verified operators reach the existing form. A temporary operator verified both route states.
+
+Authentication form follow-up. Successful email login and registration reset native form values and local controls before redirect. Credential autocomplete remains available to password managers. A clean browser profile verified registration, login, both logouts and empty reopened forms.

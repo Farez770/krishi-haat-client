@@ -1651,3 +1651,8 @@ These instructions apply to the KrishiHaat project only, until the project is co
 
 - Reused the same amber warning on the operator overview and Add Batch page. Sidebar and overview links remain available while approval is pending.
 - A temporary operator confirmed the warning-only state and then the verified form entry. Targeted ESLint and TypeScript passed.
+
+### Login and registration form reset
+
+- The auth forms use native inputs without persisted credentials. They reset native values and local UI controls once BetterAuth accepts the credentials. Registration also clears the optional photo picker and preserves the pending upload in the submit handler.
+- The successful email flows replace the form route while preserving their destination. A clean-browser smoke test verified signup, login, logout and empty reopened forms. Browser-managed autofill remains enabled.
