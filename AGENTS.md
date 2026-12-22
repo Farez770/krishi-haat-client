@@ -1685,3 +1685,8 @@ These instructions apply to the KrishiHaat project only, until the project is co
 - Added one shared context and Bangla dictionary for the main public UI. English is the server and hydration default. The browser preference is read per consumer so streamed content hydrates correctly.
 - Browser checks covered language switching, refresh persistence, mobile layout, live search, sort and pagination, unchanged batch text, and the AI and preorder login return links.
 - An authenticated buyer smoke test checked the translated preorder form, existing profile values, Bengali AI suggestions and the English dashboard. Targeted ESLint, the production build with TypeScript and the whitespace check passed.
+
+### Vercel MongoDB readiness
+
+- The deployed Express app bypassed local initialization in `index.js`. Database-dependent routes now await a shared connection and the existing index initialization, including authenticated reads, public listings, health and verified Stripe callbacks.
+- The existing deployment reported `database: false` and public listing HTTP 503 before the fix. The exported app was tested locally against MongoDB for cold and warm requests. The deployment still needs to be updated and rechecked.
