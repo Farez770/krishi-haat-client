@@ -1641,3 +1641,8 @@ These instructions apply to the KrishiHaat project only, until the project is co
 - The dashboard and public profile menus use a single HeroUI trigger each. Logout loading starts only in the logout action and resets on every outcome. Registration loading remains local to the registration form.
 - Shared cursor rules cover interactive and disabled controls.
 - Browser smoke verified buyer registration, the first dashboard and public menu labels, and dashboard logout with a delayed sign-out response. Operator and admin use the same topbar. Targeted ESLint and the production build with TypeScript passed.
+
+### Global UI contrast
+
+- Separated HeroUI's muted text from the app's muted surfaces. Set readable shared field, accent, default action, status and focus colors, and reused the field border and focus tokens on native controls.
+- Verified the rendered Add Crop modal on desktop and at 390px, including contrast, focus and the category dropdown. Targeted ESLint, the production build with TypeScript and the whitespace check passed.

@@ -65,7 +65,7 @@ export default function MyOrders() {
       <h1 className="flex items-center gap-2 text-2xl font-bold text-green-950"><FiShoppingBag aria-hidden /> My Orders</h1>
       <label className="block text-sm font-semibold text-green-950">
         Order status
-        <select value={status} onChange={(event) => setStatus(event.target.value)} className="ml-3 rounded-lg border border-green-200 bg-white px-3 py-2 capitalize">
+        <select value={status} onChange={(event) => setStatus(event.target.value)} className="ml-3 rounded-lg border border-input bg-white px-3 py-2 capitalize focus-visible:outline-2 focus-visible:outline-ring">
           <option value="">All</option>
           {Object.keys(colors).map((value) => <option key={value} value={value}>{value}</option>)}
         </select>

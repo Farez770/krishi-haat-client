@@ -193,7 +193,7 @@ export default function RegisterPage() {
   }
 
   const inputClass =
-    "h-11 w-full rounded-lg border border-gray-200 bg-white pl-10 pr-10 text-sm text-gray-900 outline-none transition placeholder:text-gray-600 focus:border-green-700 focus:ring-2 focus:ring-green-700/15";
+    "h-11 w-full rounded-lg border border-input bg-white pl-10 pr-10 text-sm text-gray-900 outline-none transition placeholder:text-gray-600 focus:border-green-700 focus:ring-2 focus:ring-ring";
   const errorClass = "mt-1 block text-xs text-red-600";
 
   return (
@@ -382,7 +382,7 @@ export default function RegisterPage() {
                         Full Name <span className="text-red-500">*</span>
                       </label>
                       <div className="relative mt-1.5">
-                        <FiUser className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+                        <FiUser className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-600" />
                         <input
                           id="name"
                           name="name"
@@ -405,7 +405,7 @@ export default function RegisterPage() {
                         Email <span className="text-red-500">*</span>
                       </label>
                       <div className="relative mt-1.5">
-                        <FiMail className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+                        <FiMail className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-600" />
                         <input
                           id="email"
                           name="email"
@@ -428,7 +428,7 @@ export default function RegisterPage() {
                         Phone <span className="text-red-500">*</span>
                       </label>
                       <div className="relative mt-1.5">
-                        <FiPhone className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+                        <FiPhone className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-600" />
                         <input
                           id="phone"
                           name="phone"
@@ -451,7 +451,7 @@ export default function RegisterPage() {
                         District <span className="text-red-500">*</span>
                       </label>
                       <div className="relative mt-1.5">
-                        <FiMapPin className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+                        <FiMapPin className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-600" />
                         <select
                           id="district"
                           name="district"
@@ -487,7 +487,7 @@ export default function RegisterPage() {
                       name="address"
                       rows={2}
                       placeholder="Village, road, or delivery address"
-                      className="mt-1.5 w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-600 focus:border-green-700 focus:ring-2 focus:ring-green-700/15"
+                      className="mt-1.5 w-full rounded-lg border border-input bg-white px-3.5 py-2.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-600 focus:border-green-700 focus:ring-2 focus:ring-ring"
                     />
                   </div>
 
@@ -501,7 +501,7 @@ export default function RegisterPage() {
                         <span className="text-red-500">*</span>
                       </label>
                       <div className="relative mt-1">
-                        <FaSeedling className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+                        <FaSeedling className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-600" />
                         <input
                           id="farmName"
                           name="farmName"
@@ -530,7 +530,7 @@ export default function RegisterPage() {
                         Password <span className="text-red-500">*</span>
                       </label>
                       <div className="relative mt-1.5">
-                        <FiLock className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+                        <FiLock className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-600" />
                         <input
                           id="password"
                           name="password"
@@ -545,7 +545,7 @@ export default function RegisterPage() {
                           aria-label={
                             showPassword ? "Hide password" : "Show password"
                           }
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-400 transition hover:bg-green-50 hover:text-green-700"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-600 transition hover:bg-green-50 hover:text-green-700"
                         >
                           {showPassword ? (
                             <FiEyeOff className="size-4" />
@@ -567,7 +567,7 @@ export default function RegisterPage() {
                         Confirm Password <span className="text-red-500">*</span>
                       </label>
                       <div className="relative mt-1">
-                        <FiLock className="absolute left-2 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+                        <FiLock className="absolute left-2 top-1/2 size-4 -translate-y-1/2 text-gray-600" />
                         <input
                           id="confirmPassword"
                           name="confirmPassword"
@@ -586,7 +586,7 @@ export default function RegisterPage() {
                               ? "Hide password"
                               : "Show password"
                           }
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-400 transition hover:bg-green-50 hover:text-green-700"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-600 transition hover:bg-green-50 hover:text-green-700"
                         >
                           {showConfirmPassword ? (
                             <FiEyeOff className="size-4" />

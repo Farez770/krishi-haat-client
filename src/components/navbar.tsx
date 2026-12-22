@@ -38,7 +38,7 @@ export default function Navbar() {
               className={`rounded-full px-4 py-2 text-sm font-medium transition ${
                 isActive(link.href)
                   ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  : "text-muted-foreground hover:bg-muted-surface hover:text-foreground"
               }`}
             >
               {link.label}
@@ -71,7 +71,7 @@ export default function Navbar() {
                 className={`rounded-lg px-3 py-2 text-sm font-medium ${
                   isActive(link.href)
                     ? "bg-primary text-primary-foreground"
-                    : "hover:bg-muted"
+                    : "hover:bg-muted-surface"
                 }`}
               >
                 {link.label}

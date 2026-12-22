@@ -38,7 +38,7 @@ function StatusFilter({ options, status, onChange }: {
   return (
     <label className="block text-sm font-semibold text-green-950">
       Status
-      <select className="ml-3 rounded-lg border border-green-200 bg-white px-3 py-2 capitalize" value={status} onChange={(event) => onChange(event.target.value)}>
+      <select className="ml-3 rounded-lg border border-input bg-white px-3 py-2 capitalize focus-visible:outline-2 focus-visible:outline-ring" value={status} onChange={(event) => onChange(event.target.value)}>
         <option value="">All statuses</option>
         {options.map((option) => <option key={option} value={option}>{option}</option>)}
       </select>

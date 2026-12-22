@@ -136,7 +136,7 @@ export default function LoginPage() {
   };
 
   const inputClass =
-    "h-11 w-full rounded-lg border border-gray-200 bg-white pl-10 pr-10 text-sm text-gray-900 outline-none transition placeholder:text-gray-600 focus:border-green-700 focus:ring-2 focus:ring-green-700/15";
+    "h-11 w-full rounded-lg border border-input bg-white pl-10 pr-10 text-sm text-gray-900 outline-none transition placeholder:text-gray-600 focus:border-green-700 focus:ring-2 focus:ring-ring";
   const errorClass = "mt-1 block text-xs text-red-600";
 
   return (
@@ -235,7 +235,7 @@ export default function LoginPage() {
                       Email
                     </label>
                     <div className="relative mt-1.5">
-                      <FiMail className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+                      <FiMail className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-600" />
                       <input
                         id="email"
                         name="email"
@@ -266,7 +266,7 @@ export default function LoginPage() {
                       </button>
                     </div>
                     <div className="relative mt-1.5">
-                      <FiLock className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-400" />
+                      <FiLock className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-gray-600" />
                       <input
                         id="password"
                         name="password"
@@ -281,7 +281,7 @@ export default function LoginPage() {
                         aria-label={
                           showPassword ? "Hide password" : "Show password"
                         }
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-400 transition hover:bg-green-50 hover:text-green-700"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-600 transition hover:bg-green-50 hover:text-green-700"
                       >
                         {showPassword ? (
                           <FiEyeOff className="size-4" />

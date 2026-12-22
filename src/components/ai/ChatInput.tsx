@@ -67,7 +67,7 @@ export default function ChatInput({ onSend, isLoading }: ChatInputProps) {
           placeholder="Ask about crops, harvests or pre-orders..."
           value={message}
           onChange={(event) => setMessage(event.target.value)}
-          className="h-11 rounded-xl border-green-200 bg-white text-sm text-gray-800 placeholder:text-gray-600 focus:border-green-500 focus:ring-2 focus:ring-green-200"
+          className="h-11 rounded-xl border-input bg-white text-sm text-gray-800 placeholder:text-gray-600 focus:border-ring focus:ring-2 focus:ring-ring"
         />
         <Button
           type="submit"

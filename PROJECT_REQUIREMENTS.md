@@ -799,3 +799,5 @@ Homepage follow-up. The latest harvest feed explicitly waits for request-time re
 Final UI polish. Improved secondary text contrast, image-caption legibility, and spacing in the existing public and dashboard layouts. My Profile uses a centered 128–144px avatar above the existing photo controls. The production build and TypeScript passed. Targeted ESLint reported one existing unused suppression in the homepage hero. A full browser review across devices is still pending.
 
 Logout follow-up. Buyer registration and redirect, idle Logout in the dashboard and public menus, and pending state after a real logout click were checked in a browser. All dashboard roles share this control. Enabled and disabled logout cursors were verified in the same flow.
+
+Contrast follow-up. HeroUI's muted text token is separate from the muted surface color. Shared field, action, focus and status colors were adjusted. The Add Crop modal's computed placeholder, Cancel text and close icon contrast ratios were 7.56:1, 7.78:1 and 6.46:1. Its field border measured 4.10:1. The category dropdown, focus ring and modal fit at 390px were checked in the browser.
