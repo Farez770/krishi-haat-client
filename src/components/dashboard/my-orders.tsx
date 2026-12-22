@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Chip, Table } from "@heroui/react";
-import { FiShoppingBag } from "react-icons/fi";
+import { Button, Chip, Spinner, Table, toast } from "@heroui/react";
+import { FiDownload, FiShoppingBag } from "react-icons/fi";
 import PayNowButton from "@/components/batches/pay-now-button";
 import { BuyerData, date, money } from "@/components/dashboard/buyer-dashboard";
+import type { InvoiceOrder } from "@/components/dashboard/order-invoice";
+import { apiFetch } from "@/lib/api";
 
 const colors = {
   pending: "warning", confirmed: "success", dispatched: "accent",
@@ -48,9 +50,32 @@ function Badges({ order }: { order: Order }) {
 }
 
 function Actions({ order }: { order: Order }) {
+  const [downloading, setDownloading] = useState(false);
+
+  async function downloadInvoice() {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const details = await apiFetch<InvoiceOrder>(`/orders/${order._id}`);
+      if (details.paymentStatus !== "paid") throw new Error("Invoices are available for paid orders only.");
+      const { downloadOrderInvoice } = await import("@/components/dashboard/order-invoice");
+      await downloadOrderInvoice(details);
+    } catch (error) {
+      toast.danger(error instanceof Error ? error.message : "Could not download the invoice.");
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   return (
     <div className="flex flex-wrap items-center gap-2">
       {order.canPay && <PayNowButton orderId={order._id} label={order.status === "pending" ? "Pay Now" : "Retry payment"} />}
+      {order.paymentStatus === "paid" && (
+        <Button type="button" size="sm" variant="outline" isDisabled={downloading} aria-busy={downloading} onPress={downloadInvoice} className="border-green-300 text-green-900 hover:bg-green-50">
+          {downloading ? <Spinner size="sm" color="current" aria-hidden /> : <FiDownload aria-hidden />}
+          {downloading ? "Preparing invoice..." : "Download Invoice"}
+        </Button>
+      )}
       <Link href={{ pathname: "/payment/success", query: { orderId: order._id } }} className="whitespace-nowrap text-sm font-semibold text-green-800 underline">
         Payment details
       </Link>

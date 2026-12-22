@@ -680,7 +680,7 @@ Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_RETURN_BASE_URL` o
 
 - `[ ]` Rating & review after delivery (1–5 stars + short review; average rating on batch cards)
 - `[ ]` Second Gemini feature (e.g. AI batch description writer, storage tips, price suggestion)
-- `[ ]` Invoice PDF for a paid order
+- `[x]` OPT01 — Buyers can download a PDF invoice for a paid order from My Orders. It uses the existing ownership-protected order details API and the stored BDT amounts. The browser download and unpaid-button visibility were checked.
 - `[ ]` Bangla / English toggle on public pages
 - `[ ]` Dark / light mode for public site and dashboard
 

@@ -1669,3 +1669,9 @@ These instructions apply to the KrishiHaat project only, until the project is co
 
 - Stripe rejected the legacy Checkout payment method parameter. Checkout now sends `allowed_payment_method_types`. If an old idempotency key conflicts, the service first tries to recover the legacy result and uses a versioned key only when Stripe rejects the old parameter.
 - The real sandbox API created and retrieved the reported order's card-only Checkout Session for 130000 BDT minor units, with correct local return URLs and no webhook secret. Repeating the checkout reused the session. Server syntax and whitespace checks passed. No test card was charged.
+
+### OPT01 — Paid order PDF invoices
+
+- My Orders shows Download Invoice for paid orders and checks the current payment status from the existing owned order details endpoint before generating the file.
+- The approved client PDF renderer uses stored order amounts and embeds an open-license Bengali font for mixed-language order details.
+- A browser smoke test downloaded and rendered a one-page invoice for a paid fixture and confirmed the action was absent for an unpaid fixture.

@@ -7,6 +7,7 @@ KrishiHaat is a farm-to-home harvest pre-order platform. It connects verified Ba
 - Browse live harvest batches with district and crop filters, price and harvest sorting, and server-side pagination.
 - Register as a buyer or operator, update your profile, and use a role-based dashboard.
 - Pre-order by kilogram and pay in BDT through Stripe sandbox Checkout. Verified payments update stock atomically.
+- Download a PDF invoice from **Dashboard → My Orders** after an order is paid. The invoice uses the quantities and BDT amounts saved with the order.
 - Manage batches, crops, operator verification, orders, and payment records from the appropriate dashboards.
 - Ask the Gemini-powered AI Assistant about crops, ordering, or available batches by district, quantity, and budget. Batch prices and stock come from MongoDB. Sign in as a buyer to chat.
 
@@ -27,5 +28,5 @@ Google OAuth and ImgBB credentials belong in the Next.js server environment. Gem
 
 ## Main npm packages
 
-- **Client:** Next.js, React, HeroUI, Base UI, Tailwind CSS, Framer Motion, React Icons, Lucide, BetterAuth, MongoDB adapter and driver, and jose.
+- **Client:** Next.js, React, HeroUI, Base UI, Tailwind CSS, Framer Motion, React Icons, Lucide, BetterAuth, MongoDB adapter and driver, jose, and @react-pdf/renderer.
 - **Server:** Express, Mongoose, MongoDB, jose, Stripe, @google/genai, cors, and dotenv.
