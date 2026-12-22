@@ -1,25 +1,8 @@
-import { FiClock, FiHeart, FiMapPin, FiShoppingBag } from "react-icons/fi";
+import { FiMapPin } from "react-icons/fi";
+import { BuyerStats } from "@/components/dashboard/buyer-dashboard";
 import { requireRole, type AppUser } from "@/lib/auth-server";
 
 export const instant = false;
-
-const cards = [
-  {
-    icon: FiShoppingBag,
-    title: "My pre-orders",
-    text: "You have no pre-orders yet.",
-  },
-  {
-    icon: FiHeart,
-    title: "Saved harvests",
-    text: "Harvests you save will appear here.",
-  },
-  {
-    icon: FiClock,
-    title: "Delivery updates",
-    text: "Delivery updates will appear here.",
-  },
-];
 
 export default async function UserDashboardPage() {
   const session = await requireRole("user", "/dashboard/user");
@@ -48,22 +31,7 @@ export default async function UserDashboardPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        {cards.map(({ icon: Icon, title, text }) => (
-          <div
-            key={title}
-            className="rounded-2xl border border-green-900/10 bg-white p-5 shadow-sm"
-          >
-            <span className="grid size-10 place-items-center rounded-xl bg-green-100 text-green-800">
-              <Icon className="size-5" />
-            </span>
-            <h2 className="mt-4 text-sm font-semibold text-green-950">
-              {title}
-            </h2>
-            <p className="mt-1 text-sm leading-6 text-gray-500">{text}</p>
-          </div>
-        ))}
-      </div>
+      <BuyerStats />
 
       <div className="rounded-2xl border border-green-900/10 bg-white p-6 shadow-sm">
         <h2 className="text-lg font-semibold text-green-950">

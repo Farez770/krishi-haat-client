@@ -1580,3 +1580,10 @@ These instructions apply to the KrishiHaat project only, until the project is co
 - Sandbox events must match a KrishiHaat payment's stored Session ID. Foreign metadata is ignored. Refund events are scoped to KrishiHaat and checked against the recorded PaymentIntent. No Stripe CLI or new packages were installed. Express no longer depends on Next or Stripe.js.
 - The essential mocked-Stripe test exercised cancellation, concurrent retry, preserved attempt history, unknown Checkout events, buyer-owned result lookup, server reconciliation, replay protection, atomic stock, and return redirects with live MongoDB.
 - Deployment must configure `STRIPE_SECRET_KEY`, the KrishiHaat endpoint's `STRIPE_WEBHOOK_SECRET`, `STRIPE_RETURN_BASE_URL` (Express) and `CLIENT_URL` (Next.js). Webhook setup and real Stripe sandbox testing are deferred to deployment.
+
+### FS09 — User Dashboard (complete)
+
+- `GET /orders/stats` and `GET /payments/my` are buyer-only MongoDB aggregations. The former reports real order counts, paid kilograms, and valid payment totals. The latter returns terminal payment attempts through buyer-owned orders. My Orders and Order Details reuse the existing protected API.
+- The dashboard includes four statistics, order cards on mobile, responsive tables, status filters and badges, eligible Pay Now or Retry, and a Payment History sidebar link.
+- Local development can use a Stripe test key without a webhook secret. The authenticated return status endpoint retrieves only the stored Session for the buyer's order and reuses the existing verified fulfillment transaction. Webhook signature verification still requires the signing secret, and production Checkout still requires both secrets.
+- Targeted ESLint, TypeScript, and MongoDB smoke tests with mocked Stripe passed for ownership, aggregation totals, eligibility, missing-secret webhook rejection, amount mismatch rejection, and concurrent return fulfillment. Live Stripe testing remains deferred to deployment.

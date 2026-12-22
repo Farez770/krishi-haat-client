@@ -29,7 +29,7 @@ working checklist, not a marketing document.
 | `[ ]` | Not started |
 | `[!]` | Deviation or decision needed (current implementation does not match the requirement) |
 
-**Last status review** ? 2026-12-22, after FS08 Hosted Checkout and Payment Results.
+**Last status review** — 2026-12-22, after FS09 User Dashboard.
 Statuses must be re-verified before being changed.
 
 ---
@@ -434,21 +434,18 @@ Required final fields:
 
 ## 12.1 `/dashboard/user` (Overview)
 
-- `[ ]` Stats: Total Orders
-- `[ ]` Stats: Active Orders (confirmed + dispatched)
-- `[ ]` Stats: Total Kg Purchased
-- `[ ]` Stats: Total Spent (BDT)
-- `[!]` Current page shows static placeholder cards only
+- `[x]` `GET /orders/stats` aggregates total orders, active orders (confirmed + dispatched), paid kilograms, and valid payment totals for the authenticated buyer. Orders awaiting refunds or already refunded are excluded from purchased kilograms and spend.
 
 ## 12.2 `/dashboard/user/orders` (My Orders)
 
-- `[ ]` Table (cards on mobile): image, batch title, farm name, kg, total amount, harvest date, order status badge, payment badge
-- `[ ]` Distinct color per status
-- `[ ]` Status filter: All / Confirmed / Dispatched / Delivered / Cancelled / Failed
+- `[x]` My Orders shows batch image, title, farm, quantity, amount, harvest date, and order/payment badges in mobile cards and a desktop table.
+- `[x]` Status styles and All, Pending, Confirmed, Dispatched, Delivered, Cancelled, and Failed filtering.
+- `[x]` Eligible unpaid orders have Pay Now or Retry. Checkout rechecks eligibility.
 
 ## 12.3 `/dashboard/user/payments` (Payment History)
 
-- `[ ]` Table: batch/crop, amount, transaction ID, method, status (VALID / FAILED / CANCELLED), date
+- `[x]` `GET /payments/my` returns the buyer's terminal attempts. Payment History displays batch/crop, amount, transaction ID, method, status, refund state when available, and date in a responsive table.
+- `[x]` Sidebar links and loading, error, and empty states.
 
 ---
 
