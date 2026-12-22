@@ -29,7 +29,7 @@ working checklist, not a marketing document.
 | `[ ]` | Not started |
 | `[!]` | Deviation or decision needed (current implementation does not match the requirement) |
 
-**Last status review** — 2026-12-22, FS14 and homepage prerender follow-up.
+**Last status review** — 2026-12-22, final UI polish.
 Statuses must be re-verified before being changed.
 
 ---
@@ -795,3 +795,5 @@ This table records the current result of comparing the full Assignment-10_CAT_00
 The final checks passed for the Next.js production build, standalone TypeScript, targeted ESLint and Express JavaScript syntax. The focused HTTP/MongoDB smoke test used isolated fixtures and a Stripe mock. It covered role and ownership guards, trusted pricing, unsigned/invalid webhook rejection, repeat fulfillment, concurrent stock deduction, failed attempts and retries, status synchronization, refund handling and stock edits. Live Stripe and deployment checks remain manual. Configured secrets were kept out of check output.
 
 Homepage follow-up. The latest harvest feed explicitly waits for request-time rendering inside its existing Suspense boundary. The development homepage returned 200 with live batch cards and no reported prerender error. Targeted ESLint, TypeScript and the production build passed.
+
+Final UI polish. Improved secondary text contrast, image-caption legibility, and spacing in the existing public and dashboard layouts. My Profile uses a centered 128–144px avatar above the existing photo controls. The production build and TypeScript passed. Targeted ESLint reported one existing unused suppression in the homepage hero. A full browser review across devices is still pending.

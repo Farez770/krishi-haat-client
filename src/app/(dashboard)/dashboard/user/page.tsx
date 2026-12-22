@@ -37,7 +37,7 @@ export default async function UserDashboardPage() {
         <h2 className="text-lg font-semibold text-green-950">
           Start pre-ordering
         </h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-700">
           Browse open harvest batches from verified farmer groups. Your
           pre-orders and delivery updates will be shown on this dashboard.
         </p>

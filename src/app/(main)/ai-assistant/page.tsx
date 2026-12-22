@@ -27,7 +27,7 @@ export default function AiAssistantPage() {
             KrishiHaat <span className="text-green-700">AI Assistant</span>
           </h1>
 
-          <p className="mt-2 max-w-2xl text-base leading-7 text-gray-500 md:mt-2 md:text-lg">
+          <p className="mt-2 max-w-2xl text-base leading-7 text-gray-700 md:mt-2 md:text-lg">
             Get helpful guidance about seasonal crops, harvests, and
             pre-ordering.
           </p>
@@ -55,7 +55,7 @@ export default function AiAssistantPage() {
                   <h2 className="text-base font-semibold md:text-lg">
                     KrishiHaat Assistant
                   </h2>
-                  <p className="text-sm text-green-50/80">
+                  <p className="text-sm text-green-50">
                     Seasonal crop &amp; pre-order guide
                   </p>
                 </div>

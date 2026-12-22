@@ -52,7 +52,7 @@ export default function AboutPage() {
               <span className="text-green-700">straight from the farm</span>
             </h1>
 
-            <p className="mt-5 max-w-xl text-base leading-8 text-gray-500 md:max-w-2xl md:text-lg">
+            <p className="mt-5 max-w-xl text-base leading-8 text-gray-700 md:max-w-2xl md:text-lg">
               KrishiHaat is a farm-to-home harvest pre-order platform that
               connects verified farmer groups in Bangladesh directly with
               buyers. Choose an upcoming harvest, pre-order the kg you need, and
@@ -87,8 +87,8 @@ export default function AboutPage() {
                 priority
                 className="h-80 w-full object-cover sm:h-96 lg:h-[26rem]"
               />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-5 text-white">
-                <p className="text-xs uppercase tracking-widest text-white/70 md:text-sm">
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/75 to-transparent p-5 text-white">
+                <p className="text-xs uppercase tracking-widest text-white md:text-sm">
                   Farm to home
                 </p>
                 <p className="text-lg font-semibold md:text-2xl">
@@ -117,7 +117,7 @@ export default function AboutPage() {
                 className="h-80 w-full object-cover sm:h-[26rem]"
               />
             </div>
-            <p className="relative mt-3 text-center text-sm text-gray-500">
+            <p className="relative mt-3 text-center text-sm text-gray-700">
               Fresh produce from Bangladeshi farms.
             </p>
           </div>

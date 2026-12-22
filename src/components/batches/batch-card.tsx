@@ -83,19 +83,19 @@ export default function HarvestBatchCard({
             <p className="text-2xl font-bold text-green-700 md:text-3xl">
               ৳{batch.pricePerKg}
             </p>
-            <p className="font-[family-name:var(--font-bangla)] text-xs text-gray-500 md:text-sm">
+            <p className="font-[family-name:var(--font-bangla)] text-sm text-gray-700">
               প্রতি কেজি
             </p>
           </div>
           <p className="text-right text-sm font-medium text-gray-800 md:text-base">
             {batch.availableKg} kg
-            <span className="block text-xs font-normal text-gray-500 md:text-sm">
+            <span className="block text-sm font-normal text-gray-700">
               available
             </span>
           </p>
         </div>
 
-        <p className="mt-3 text-xs text-gray-500 md:text-sm">
+        <p className="mt-3 text-sm text-gray-700">
           Farm: {batch.farmName}
         </p>
 

@@ -32,7 +32,7 @@ export default async function AdminDashboardPage() {
             Operator verification
           </h2>
         </div>
-        <p className="mt-1 max-w-xl text-sm text-gray-500">
+        <p className="mt-1 max-w-xl text-sm text-gray-700">
           Operator verification has moved to Manage Users. Verify or unverify an
           operator from their row in the users table.
         </p>

@@ -16,7 +16,7 @@ export default function BatchEmptyState({
       <h2 className="mt-5 text-2xl font-bold tracking-tight text-gray-900">
         No harvest batches found
       </h2>
-      <p className="mx-auto mt-2 max-w-md text-sm leading-7 text-gray-500 md:text-base">
+      <p className="mx-auto mt-2 max-w-md text-sm leading-7 text-gray-700 md:text-base">
         Try changing your search or filters to discover more harvests.
       </p>
 

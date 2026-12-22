@@ -193,7 +193,7 @@ export default function RegisterPage() {
   }
 
   const inputClass =
-    "h-11 w-full rounded-lg border border-gray-200 bg-white pl-10 pr-10 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-green-700 focus:ring-2 focus:ring-green-700/15";
+    "h-11 w-full rounded-lg border border-gray-200 bg-white pl-10 pr-10 text-sm text-gray-900 outline-none transition placeholder:text-gray-600 focus:border-green-700 focus:ring-2 focus:ring-green-700/15";
   const errorClass = "mt-1 block text-xs text-red-600";
 
   return (
@@ -487,7 +487,7 @@ export default function RegisterPage() {
                       name="address"
                       rows={2}
                       placeholder="Village, road, or delivery address"
-                      className="mt-1.5 w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-green-700 focus:ring-2 focus:ring-green-700/15"
+                      className="mt-1.5 w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-900 outline-none transition placeholder:text-gray-600 focus:border-green-700 focus:ring-2 focus:ring-green-700/15"
                     />
                   </div>
 

@@ -69,7 +69,7 @@ export default async function OperatorDashboardPage() {
           <h2 className="text-lg font-semibold text-green-950">
             Create a harvest batch
           </h2>
-          <p className="mt-1 text-sm leading-6 text-gray-500">
+          <p className="mt-1 text-sm leading-6 text-gray-700">
             Add a new batch so buyers can pre-order your fresh harvest.
           </p>
         </div>
@@ -87,7 +87,7 @@ export default async function OperatorDashboardPage() {
             type="button"
             disabled
             title="Your account must be verified by an admin first."
-            className="inline-flex h-11 cursor-not-allowed items-center gap-2 rounded-lg bg-gray-200 px-5 text-sm font-semibold text-gray-500"
+            className="inline-flex h-11 cursor-not-allowed items-center gap-2 rounded-lg bg-gray-200 px-5 text-sm font-semibold text-gray-700"
           >
             <FiPlus className="size-4" />
             Add Batch

@@ -81,7 +81,7 @@ const accountNavItems: NavItem[] = [
 ];
 
 const menuItemClass =
-  "h-9 rounded-lg px-2.5 text-sm font-medium text-green-950/80 data-active:bg-green-100 data-active:text-green-950 hover:bg-green-100 hover:text-green-950 [&_svg]:text-green-700";
+  "h-9 rounded-lg px-2.5 text-sm font-medium text-green-950/80 hover:bg-green-100 hover:text-green-950 data-active:bg-green-200 data-active:font-medium data-active:text-green-950 data-active:hover:bg-green-200 [&_svg]:text-green-700 data-active:[&_svg]:text-current";
 
 function getNavItems(role: DashboardRole, isVerified: boolean): NavItem[] {
   const roleItems = roleNavItems[role].map((item) =>

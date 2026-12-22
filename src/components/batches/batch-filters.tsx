@@ -32,7 +32,7 @@ type BatchFiltersProps = {
 };
 
 const fieldClass =
-  "h-11 w-full rounded-xl border border-green-200 bg-white text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-green-700 focus:ring-2 focus:ring-green-700/15";
+  "h-11 w-full rounded-xl border border-green-200 bg-white text-sm text-gray-900 outline-none transition placeholder:text-gray-600 focus:border-green-700 focus:ring-2 focus:ring-green-700/15";
 const selectClass = `${fieldClass} appearance-none pl-10 pr-9`;
 const labelClass = "mb-1.5 block text-sm font-semibold text-green-950";
 

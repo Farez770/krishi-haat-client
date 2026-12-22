@@ -174,7 +174,7 @@ export default function AdminUsers() {
             <p className="text-sm font-semibold text-green-950">
               Filter by role
             </p>
-            <p className="mt-0.5 text-xs text-gray-500">
+            <p className="mt-0.5 text-xs text-gray-700">
               Show buyers, operators, or admins.
             </p>
           </div>
@@ -256,7 +256,7 @@ export default function AdminUsers() {
             <h2 className="mt-3 text-base font-semibold text-green-950">
               No users yet
             </h2>
-            <p className="mt-1 max-w-md text-sm leading-6 text-gray-500">
+            <p className="mt-1 max-w-md text-sm leading-6 text-gray-700">
               No user accounts were found. Once people register, they will
               appear in this table.
             </p>
@@ -330,7 +330,7 @@ export default function AdminUsers() {
                               <p className="font-semibold text-green-950">
                                 {displayName}
                               </p>
-                              <p className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-500">
+                              <p className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-700">
                                 <FiMail className="size-3.5 shrink-0" aria-hidden />
                                 <span className="break-all">
                                   {user.email?.trim() || "No email provided"}
@@ -352,7 +352,7 @@ export default function AdminUsers() {
 
                         <Table.Cell className="whitespace-nowrap text-gray-700">
                           {user.district?.trim() || (
-                            <span className="text-gray-400">Not provided</span>
+                            <span className="text-gray-600">Not provided</span>
                           )}
                         </Table.Cell>
 
@@ -370,13 +370,13 @@ export default function AdminUsers() {
                                 />
                                 <span>{farmName || "Farm not provided"}</span>
                               </p>
-                              <p className="flex items-center gap-1.5 text-xs text-gray-500">
+                              <p className="flex items-center gap-1.5 text-xs text-gray-700">
                                 <FiPhone className="size-3.5 shrink-0" aria-hidden />
                                 <span>{phone || "Phone not provided"}</span>
                               </p>
                             </div>
                           ) : (
-                            <span className="text-gray-400">—</span>
+                            <span className="text-gray-600">—</span>
                           )}
                         </Table.Cell>
 
@@ -390,7 +390,7 @@ export default function AdminUsers() {
                               {user.isVerified ? "Verified" : "Unverified"}
                             </Chip>
                           ) : (
-                            <span className="whitespace-nowrap text-xs text-gray-400">
+                            <span className="whitespace-nowrap text-xs text-gray-600">
                               Not applicable
                             </span>
                           )}
@@ -422,7 +422,7 @@ export default function AdminUsers() {
                               </Button>
                             </div>
                           ) : (
-                            <div className="text-right text-gray-400">—</div>
+                            <div className="text-right text-gray-600">—</div>
                           )}
                         </Table.Cell>
                       </Table.Row>
@@ -533,7 +533,7 @@ function UserVerificationModal({
                 )}
               </Modal.Icon>
               <Modal.Heading>{actionLabel} this operator?</Modal.Heading>
-              <p className="text-sm leading-6 text-gray-500">
+              <p className="text-sm leading-6 text-gray-700">
                 {isUnverifying
                   ? "Unverified operators cannot create new harvest batches until an admin verifies them again."
                   : "Verified operators can create harvest batches for buyers to pre-order."}
@@ -562,7 +562,7 @@ function UserVerificationModal({
                     <p className="truncate font-semibold text-green-950">
                       {displayName}
                     </p>
-                    <p className="truncate text-xs text-gray-500">
+                    <p className="truncate text-xs text-gray-700">
                       {user.email?.trim() || "No email provided"}
                     </p>
                   </div>

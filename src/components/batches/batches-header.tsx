@@ -31,7 +31,7 @@ export default function BatchesHeader() {
           Explore <span className="text-green-700">Harvest Batches</span>
         </h1>
 
-        <p className="mt-4 max-w-2xl text-base leading-8 text-gray-500 md:text-lg">
+        <p className="mt-4 max-w-2xl text-base leading-relaxed text-gray-700 md:text-lg">
           Discover fresh seasonal produce directly from verified farmers across
           Bangladesh.
         </p>

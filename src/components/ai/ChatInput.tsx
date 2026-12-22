@@ -51,7 +51,7 @@ export default function ChatInput({ onSend, isLoading }: ChatInputProps) {
             size="sm"
             isDisabled={isLoading}
             onClick={() => setMessage(question)}
-            className="h-auto rounded-full border-green-200 bg-white px-3 py-1.5 text-left text-xs font-medium text-green-800 transition hover:border-green-300 hover:bg-green-50 sm:text-sm"
+            className="h-auto rounded-full border-green-200 bg-white px-3 py-2 text-left text-sm font-medium text-green-800 transition hover:border-green-300 hover:bg-green-50 sm:text-sm"
           >
             {question}
           </Button>
@@ -67,7 +67,7 @@ export default function ChatInput({ onSend, isLoading }: ChatInputProps) {
           placeholder="Ask about crops, harvests or pre-orders..."
           value={message}
           onChange={(event) => setMessage(event.target.value)}
-          className="h-11 rounded-xl border-green-200 bg-white text-sm text-gray-800 placeholder:text-gray-400 focus:border-green-500 focus:ring-2 focus:ring-green-200"
+          className="h-11 rounded-xl border-green-200 bg-white text-sm text-gray-800 placeholder:text-gray-600 focus:border-green-500 focus:ring-2 focus:ring-green-200"
         />
         <Button
           type="submit"

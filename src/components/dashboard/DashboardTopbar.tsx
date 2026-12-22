@@ -78,12 +78,12 @@ export default function DashboardTopbar({
     >
       <div className="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
         <div className="flex shrink-0 items-center gap-2">
-          <SidebarTrigger className="size-9 shrink-0 rounded-xl border border-green-900/10 bg-white text-green-800 shadow-sm hover:bg-green-50 hover:text-green-900" />
+          <SidebarTrigger className="size-10 shrink-0 rounded-xl border border-green-900/10 bg-white text-green-800 shadow-sm hover:bg-green-50 hover:text-green-900" />
           <div className="shrink-0">
             <h1 className="text-lg font-bold tracking-tight text-green-950 sm:text-xl">
               Dashboard
             </h1>
-            <p className="mt-0.5 w-fit rounded-full bg-green-100 px-2 py-0.5 text-[11px] leading-4 font-semibold text-green-800">
+            <p className="mt-0.5 w-fit rounded-full bg-green-200 px-2.5 py-1 text-xs leading-4 font-semibold text-green-950">
               {rolePanelLabel[role]}
             </p>
           </div>
@@ -103,7 +103,7 @@ export default function DashboardTopbar({
                 <span className="block truncate text-sm font-semibold text-green-950">
                   {displayName}
                 </span>
-                <span className="block truncate text-[11px] leading-4 font-medium text-green-700">
+                <span className="block truncate text-xs leading-4 font-medium text-green-800">
                   {roleLabel[role]}
                 </span>
               </span>
@@ -128,7 +128,7 @@ export default function DashboardTopbar({
                   <p className="truncate text-sm font-semibold text-green-950">
                     {displayName}
                   </p>
-                  <p className="mt-0.5 truncate text-xs font-medium text-green-700">
+                  <p className="mt-0.5 truncate text-xs font-medium text-green-800">
                     {rolePanelLabel[role]}
                   </p>
                 </div>

@@ -66,10 +66,10 @@ export default function ProfileForm({ user }: { user: AppUser }) {
 
   return (
     <section className="mx-auto max-w-3xl space-y-5">
-      <h1 className="flex items-center gap-2 text-2xl font-bold text-green-950"><FiUser aria-hidden /> My Profile</h1>
-      <Form onSubmit={save} validationBehavior="aria" className="grid gap-4 rounded-2xl border border-green-100 bg-white p-5 sm:grid-cols-2 sm:p-7">
+      <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-green-950 sm:text-3xl"><FiUser aria-hidden /> My Profile</h1>
+      <Form onSubmit={save} validationBehavior="aria" className="grid gap-5 rounded-2xl border border-green-200 bg-white p-4 text-green-950 sm:grid-cols-2 sm:p-7">
         <div className="sm:col-span-2">
-          <ProfilePhotoPicker key={photoVersion} name={user.name} image={image} disabled={saving} onChange={setPhoto} />
+          <ProfilePhotoPicker key={photoVersion} centered name={user.name} image={image} disabled={saving} onChange={setPhoto} />
         </div>
         <TextField name="name" defaultValue={user.name ?? ""} isRequired isDisabled={saving} isInvalid={Boolean(errors.name)}>
           <Label>Full name</Label><Input autoComplete="name" /><FieldError>{errors.name}</FieldError>

@@ -136,7 +136,7 @@ export default function LoginPage() {
   };
 
   const inputClass =
-    "h-11 w-full rounded-lg border border-gray-200 bg-white pl-10 pr-10 text-sm text-gray-900 outline-none transition placeholder:text-gray-400 focus:border-green-700 focus:ring-2 focus:ring-green-700/15";
+    "h-11 w-full rounded-lg border border-gray-200 bg-white pl-10 pr-10 text-sm text-gray-900 outline-none transition placeholder:text-gray-600 focus:border-green-700 focus:ring-2 focus:ring-green-700/15";
   const errorClass = "mt-1 block text-xs text-red-600";
 
   return (

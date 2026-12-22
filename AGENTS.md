@@ -1629,3 +1629,9 @@ These instructions apply to the KrishiHaat project only, until the project is co
 
 - `src/components/home/open-batches.tsx` calls Next.js `io()` inside the existing Suspense boundary before loading the latest batches.
 - The local development homepage returned 200 with live batch cards and no prerender error in the response. Targeted ESLint, TypeScript and the production build passed.
+
+### Final UI polish
+
+- Improved contrast, text size and spacing in the public pages and dashboard components while preserving existing layouts and actions.
+- My Profile uses the shared photo picker with a centered 128–144px HeroUI avatar and photo controls underneath. Photo selection, validation, removal and saving use the existing behavior.
+- The production build and TypeScript passed. Targeted ESLint had no errors and reported one existing unused suppression in the homepage hero. Full device verification remains manual.

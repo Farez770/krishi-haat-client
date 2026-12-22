@@ -150,7 +150,7 @@ export default function AdminCrops() {
             <h2 className="mt-3 text-base font-semibold text-green-950">
               No crops yet
             </h2>
-            <p className="mt-1 max-w-md text-sm leading-6 text-gray-500">
+            <p className="mt-1 max-w-md text-sm leading-6 text-gray-700">
               No crops have been added yet. Once crops are created, they will
               appear in this table.
             </p>
@@ -207,7 +207,7 @@ export default function AdminCrops() {
                             {crop.name}
                           </p>
                           {crop.description ? (
-                            <p className="mt-0.5 line-clamp-2 max-w-xs text-xs leading-5 text-gray-500">
+                            <p className="mt-0.5 line-clamp-2 max-w-xs text-xs leading-5 text-gray-700">
                               {crop.description}
                             </p>
                           ) : null}
@@ -395,7 +395,7 @@ function CropStatusModal({ crop, onClose, onUpdated }: CropStatusModalProps) {
                 <FiPower className="size-5" aria-hidden />
               </Modal.Icon>
               <Modal.Heading>{actionLabel} this crop?</Modal.Heading>
-              <p className="text-sm leading-6 text-gray-500">
+              <p className="text-sm leading-6 text-gray-700">
                 {isDeactivating
                   ? "Inactive crops are hidden from the public crop list and cannot be used for new harvest batches."
                   : "Active crops are available in the public crop list and to verified operators when creating harvest batches."}
@@ -418,7 +418,7 @@ function CropStatusModal({ crop, onClose, onUpdated }: CropStatusModalProps) {
                     <p className="truncate font-semibold text-green-950">
                       {crop.name}
                     </p>
-                    <p className="mt-0.5 text-xs text-gray-500">
+                    <p className="mt-0.5 text-xs text-gray-700">
                       {crop.category} · {crop.season}
                     </p>
                   </div>
@@ -549,7 +549,7 @@ function CropDeleteModal({ crop, onClose, onDeleted }: CropDeleteModalProps) {
                 <FiTrash2 className="size-5" aria-hidden />
               </Modal.Icon>
               <Modal.Heading>Delete this crop?</Modal.Heading>
-              <p className="text-sm leading-6 text-gray-500">
+              <p className="text-sm leading-6 text-gray-700">
                 Crops that are used by one or more harvest batches cannot be
                 deleted.
               </p>
@@ -571,7 +571,7 @@ function CropDeleteModal({ crop, onClose, onDeleted }: CropDeleteModalProps) {
                     <p className="truncate font-semibold text-green-950">
                       {crop.name}
                     </p>
-                    <p className="mt-0.5 text-xs text-gray-500">
+                    <p className="mt-0.5 text-xs text-gray-700">
                       {crop.category} · {crop.season}
                     </p>
                   </div>
