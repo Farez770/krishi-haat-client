@@ -4,7 +4,7 @@
 **Marks:** 60 total (Main 50 + Challenge 10)
 **Reference live demo in the assignment document:** https://krishihaat.vercel.app
 
-This file is the single source of truth for **every** requirement in the assignment document. It is a
+The original Assignment-10_CAT_0008 document is the source of truth. This file is a
 working checklist, not a marketing document.
 
 ---
@@ -728,7 +728,7 @@ Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_RETURN_BASE_URL` o
 
 ---
 
-# 28. Suggested Build Order (remaining work)
+# 28. Historical Build Order
 
 1. **Public batches:** Home, the harvest listing, and batch details use the public APIs. The pre-order form, payments, and coordinated `/api` prefix migration remain pending.
 2. **Operator features:** Batch management, deletion protection, order-status synchronization, and refund queuing are implemented. View Orders remains disabled. Batch orders and operator stats aggregation are pending.
@@ -738,3 +738,58 @@ Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_RETURN_BASE_URL` o
 6. **Batch details + pre-order UI:** real data, order form, live price summary, role/sold-out guards.
 7. **AI:** Gemini chat and live crop and batch discovery are implemented (FS13).
 8. **Polish:** 404 page, loading skeletons, empty states, confirmation modals, seed data, README, env cleanup, deployment, commit count top-up.
+
+---
+
+# 29. FS14 — Final Original Assignment Review
+
+This table records the current result of comparing the full Assignment-10_CAT_0008 brief supplied by the developer with both repositories. It supersedes older implementation notes and unchecked boxes above. Stripe sandbox Checkout is the approved gateway. Optional differentiation features are excluded.
+
+| Original requirement | Status | Evidence or outstanding work |
+|---|---|---|
+| Project theme, three roles and intended workflow | Completed | Verified operators publish harvests from the crop catalogue. Buyers reserve by kg and pay online. Admin manages platform data and analytics. |
+| Meaningful Git history, client 20 and server 12 minimum | Completed | 35 client and 21 server non-merge commits inspected. Even excluding initial scaffolding, counts are 34 and 20. |
+| README with name, purpose, features, npm packages, source links, live URL and admin credentials | Partially Completed | Added setup, features, packages and repository links. Deployed URL and disposable examiner credentials remain outstanding. |
+| Client and server environment configuration and credential security | Completed | Ignored client .env.local and server .env. Templates are trackable. BetterAuth production requires a secret. Stripe and Gemini keys stay on Express, and ImgBB stays on the Next.js server. |
+| Feature-based backend and prescribed stack | Completed | Express feature modules use routes, controllers and services. Mongoose stores domain data, BetterAuth manages users and auth, and the frontend uses Next.js, HeroUI and Motion. AI uses existing crop and batch models. |
+| Five application collections and relationships | Completed | Configured MongoDB contains BetterAuth `user` and domain `crops`, `batches`, `orders`, `payments`, plus BetterAuth-managed auth collections. Models cover profiles, snapshots, references, status and timestamps. Stripe fields replace SSLCommerz-specific fields. |
+| Registration and session identity | Completed | Full name, email, password rules, phone, district and role selection, with operator farm name required. Signup role and verification defaults are server-controlled. Optional photo upload retains the authenticated account on image failure. |
+| Email/password, return-to-login and signed-in auth page redirects | Completed | Login validation, toasts and return URL handling. Signed-in access to login or registration resolves through the role dashboard. |
+| Google login and default buyer role | Partially Completed | OAuth provider and role default are wired. Interactive Google login needs a manual check using deployed origins. |
+| Verification banner and verified batch mutations | Completed | Unverified operators can read their own dashboard and batch data. Add, edit, delete and status changes require a verified operator on Express. |
+| Sticky Navbar and mobile menu | Completed | Brand, public navigation, active route, login/register and authenticated avatar menu with role, dashboard and logout. |
+| Footer | Completed | Brand, tagline, links, categories, contact, copyright and social icons including X. |
+| Public layout, About and required route access | Completed | Source routes for Home, batches, details, About, auth, payment outcomes, dashboards and shared profile. Dashboard routes enforce role access. |
+| Home hero, Motion, latest six and extra sections | Completed | Browse and sell calls to action, animated hero/cards, latest open in-stock feed, four-step workflow and themed extra content. |
+| Harvest grid, cards and sold-out states | Completed | Shared responsive cards with the required fields. Open sold-out batches appear with a badge. Empty, error and loading UI are present. |
+| Batch details and pre-order eligibility | Completed | Details and operator summary include required fields. Unknown IDs show custom 404. Existing closed, sold-out and past-harvest batches explain ordering restrictions. Buyers retain the login return URL. |
+| Pre-order form, quantity and trusted prices | Completed | Buyer identity is read-only. Phone, address, district, whole kg, minimum and stock are validated. UI calculates a live estimate and the server calculates and stores the authoritative amount. Order creation leaves stock unchanged and starts Checkout. |
+| Dashboard shell | Completed | Role-specific navigation, collapsible sidebar, full-width responsive shell, top-bar profile and Home link. |
+| Buyer overview | Completed | Total orders, confirmed/dispatched active orders, purchased kg and total BDT spent from owned data. |
+| Buyer My Orders | Completed | Required batch and order fields, status filter, colored status and payment indicators, and eligible payment retries. |
+| Buyer Payment History | Completed | Owned terminal payment attempts with batch or crop, amount, transaction ID, method, status and date. |
+| Operator overview | Completed | MongoDB aggregates owned total/open batches, sold kg and gross VALID revenue. Verification banner retained. |
+| Operator Add Batch | Completed | Active crop selection, image, future harvest and validated quantities/prices. Operator fields come from the session. New batches are open with full available stock. Zero delivery charge remains supported for the agreed free-delivery case. |
+| Operator My Batches and status rules | Completed | Required fields including sold/total, open-only edit, sold-stock floor, guarded deletion, valid transitions and owned View Orders. Cancellation confirms that paid orders enter Refund Pending. |
+| Operator Batch Orders | Completed | Owned buyer and delivery details, kg, amount and order/payment status, plus total orders, kg sold, kg left and revenue. |
+| Admin overview and analytics chart | Completed | MongoDB aggregates users, operators awaiting verification, batches, gross VALID revenue and monthly orders for the chart. |
+| Admin Manage Crops | Completed | CRUD and activation with confirmation. Crops used by any batch cannot be deleted. |
+| Admin Manage Users | Completed | Required profile fields, role filter and verification actions for operators. |
+| Admin All Batches and Transactions | Completed | Read-only batch list and transactions, server-side status filters, required columns and total VALID revenue. |
+| Shared profile | Completed | Editable name, photo, phone, district, address and operator farm name. Email, role and verification are protected. Avatar and name refresh in both navigation areas. |
+| Stripe Checkout, records and retries | Completed | Uses trusted BDT amounts, signed provider webhooks and session/order/amount/currency checks. Attempts record VALID, FAILED or CANCELLED. Unpaid failed orders can retry. Successful payment, deduction and refund handling are idempotent. |
+| Stripe success, failure and cancellation pages | Completed | Reads verified status and shows order and transaction details or a retry/back-to-batch action. Cancelling prompts for confirmation. Stock conflicts show the refund reason. |
+| Operator dispatch, delivery and cancellation synchronization | Completed | MongoDB transactions coordinate batch and order status. Verified paid orders affected by cancellation enter the refund workflow. |
+| Gemini | Completed | Buyer-only Express module, system instruction, database-grounded batch discovery, server-only key, navbar placement, loading/errors and README. FS13 recorded a live Gemini smoke test. |
+| Loading, custom 404, errors, empties, toasts and confirmations | Completed | Public/dashboard loading UI, farm-themed 404 with Home action, inline error and empty states, action toasts and batch/crop/payment confirmations. |
+| Design and responsive requirements | Partially Completed | Source review verified consistent branding, grids, card dimensions, responsive classes, dashboard theme and status badges. Full visual and accessibility checks across devices remain manual. |
+| Challenge 1 — server search/filter/sort | Completed | MongoDB title/crop search, category/district filters and price/harvest sorting. Client preserves them in the URL. |
+| Challenge 2 — JWT, role middleware and ownership | Completed | Bearer JWT, 401/403 and role guards. Ownership comes from authenticated identity. Batch writes require verification. Express supports assignment /api routes alongside existing endpoints. |
+| Challenge 3 — pagination | Completed | Server returns nine per page and count/page metadata. Previous/Next and page numbers are present, and filter changes reset the page. |
+| Challenge 4 — atomic stock deduction | Completed | Conditional MongoDB update with sufficient-stock guard and coordinated transaction. A losing verified payment produces a cancelled/refund-pending order without a second deduction. |
+| Minimum seed data | Missing | Configured database had 0 crop documents, 1 verified operator, 2 batches, 0 sold-out batches, 0 dispatched/delivered batches and 0 paid orders. Seed at least 8 crops, 2 verified operators, 10 batches covering required states and several genuinely paid Stripe sandbox orders on the demo instance. |
+| Deployment, live site and reload | Pending Manual Verification | Deploy both apps, configure production origins for CORS and BetterAuth, and test direct navigation/reload including authenticated routes. Verify live site and API responses. |
+| Stripe sandbox end-to-end | Pending Manual Verification | Use deployed client return URLs, register the Express webhook and signing secret, and manually verify test-card success, failure, cancellation and refund behavior. |
+| Final submission | Pending Manual Verification | Verify live seed coverage, admin/verified operator/buyer test accounts and share the live site, repository links and disposable credentials through the assignment submission. |
+
+The final checks passed for the Next.js production build, standalone TypeScript, targeted ESLint and Express JavaScript syntax. The focused HTTP/MongoDB smoke test used isolated fixtures and a Stripe mock. It covered role and ownership guards, trusted pricing, unsigned/invalid webhook rejection, repeat fulfillment, concurrent stock deduction, failed attempts and retries, status synchronization, refund handling and stock edits. Live Stripe and deployment checks remain manual. Configured secrets were kept out of check output.

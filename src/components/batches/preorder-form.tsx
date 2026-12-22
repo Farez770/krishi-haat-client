@@ -8,7 +8,7 @@ import {
 } from "@heroui/react";
 import { FiShoppingBag } from "react-icons/fi";
 import PayNowButton from "@/components/batches/pay-now-button";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, openCheckout } from "@/lib/api";
 import { DISTRICTS, isDistrict } from "@/lib/districts";
 import type { AppUser } from "@/lib/auth-server";
 import type { PublicHarvestBatch } from "@/types/batch";
@@ -72,8 +72,13 @@ export default function PreorderForm({
           deliveryAddress: address.trim(),
         }),
       });
-      setOrder(order);
       toast.success("Pre-order created successfully.");
+      try {
+        await openCheckout(order._id);
+      } catch (error) {
+        toast.danger(error instanceof Error ? error.message : "Could not open Stripe Checkout. Use Pay Now to try again.");
+      }
+      setOrder(order);
     } catch (error) {
       toast.danger(error instanceof Error && error.message ? error.message : "Could not create your pre-order.");
     } finally {

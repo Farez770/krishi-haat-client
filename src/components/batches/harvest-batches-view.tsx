@@ -36,7 +36,7 @@ export default function HarvestBatchesView() {
   // Read and sanitize the current URL query parameters.
   const query = useMemo(() => parseBatchQuery(searchParams), [searchParams]);
 
-  const apiPath = buildBatchesHref(query);
+  const apiPath = buildBatchesHref(query, "/api/batches");
   const [retry, setRetry] = useState(0);
   const requestKey = `${apiPath}|${retry}`;
   const [response, setResponse] = useState<

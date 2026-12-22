@@ -1,42 +1,31 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# KrishiHaat
 
-## Getting Started
+KrishiHaat is a farm-to-home harvest pre-order platform. It connects verified Bangladeshi operators with buyers who want to reserve seasonal produce before harvest.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- Browse live harvest batches with district and crop filters, price and harvest sorting, and server-side pagination.
+- Register as a buyer or operator, update your profile, and use a role-based dashboard.
+- Pre-order by kilogram and pay in BDT through Stripe sandbox Checkout. Verified payments update stock atomically.
+- Manage batches, crops, operator verification, orders, and payment records from the appropriate dashboards.
+- Ask the Gemini-powered AI Assistant about crops, ordering, or available batches by district, quantity, and budget. Batch prices and stock come from MongoDB. Sign in as a buyer to chat.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Run locally
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. In the client, copy .env.example to .env.local and fill in the required values. Run npm ci, then npm run dev.
+2. In the Express server, copy .env.example to .env. Configure transaction-capable MongoDB and run npm ci, then node index.js.
+3. Open http://localhost:3000. Express normally runs at http://localhost:5000.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Google OAuth and ImgBB credentials belong in the Next.js server environment. Gemini and Stripe credentials belong in the Express server environment. Never commit real environment files or personal credentials.
 
-## KrishiHaat AI Assistant
+## Submission
 
-Sign in as a buyer and open **AI Assistant** from the navbar. Ask about crops, pre-ordering, or available harvests by district, quantity, and budget. Gemini interprets the question, and the Express server looks up matching batches in MongoDB. Stock and prices are shown from those records. Conversations stay in memory for the current page.
+- **Source repositories** — [client](https://github.com/Farez770/krishi-haat-client) and [server](https://github.com/Farez770/krishi-haat-server).
+- **Live site and API URLs** — pending deployment. The assignment demo URL is a reference site.
+- **Admin, verified operator, and buyer test credentials** — provision disposable accounts on the deployed site and supply them privately in the assignment submission.
+- **Deployment verification** — confirm CORS, Google login and private route reloads against the deployed URLs, configure the Stripe sandbox webhook, complete a test-card payment, and populate the required demonstration data.
 
-Set `GEMINI_API_KEY` on the Express server. `GEMINI_MODEL` optionally overrides the default Flash model. The Next.js app only needs its existing Express API URL.
+## Main npm packages
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Client:** Next.js, React, HeroUI, Base UI, Tailwind CSS, Framer Motion, React Icons, Lucide, BetterAuth, MongoDB adapter and driver, and jose.
+- **Server:** Express, Mongoose, MongoDB, jose, Stripe, @google/genai, cors, and dotenv.

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Button, Chip, Spinner, toast } from "@heroui/react";
+import { Alert, Button, Chip, Modal, Spinner, toast } from "@heroui/react";
 import { FiArrowLeft, FiRefreshCw } from "react-icons/fi";
 import PayNowButton from "@/components/batches/pay-now-button";
 import { apiFetch } from "@/lib/api";
@@ -17,7 +17,7 @@ type PaymentStatus = {
     tranId: string;
     paymentStatus: string;
   };
-  attempt: { id: string; status: "PENDING" | "VALID" | "FAILED" | "CANCELLED" } | null;
+  attempt: { id: string; status: "PENDING" | "VALID" | "FAILED" | "CANCELLED"; refundReason?: string } | null;
   canPay: boolean;
 };
 
@@ -34,7 +34,9 @@ export default function PaymentResult({ orderId, attemptId, result }: {
   const [loading, setLoading] = useState(true);
   const [refresh, setRefresh] = useState(0);
   const cancelling = useRef(false);
+  const notified = useRef("");
   const [cancelBusy, setCancelBusy] = useState(false);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const checkoutPath = `/payments/checkout/${orderId}`;
 
   function reload() {
@@ -50,6 +52,15 @@ export default function PaymentResult({ orderId, attemptId, result }: {
       .then((response) => {
         if (controller.signal.aborted) return;
         const outcome = response.attempt?.status;
+        const paymentStatus = response.order.paymentStatus;
+        const noticeKey = `${orderId}:${response.attempt?.id}:${paymentStatus}:${outcome}`;
+        if (notified.current !== noticeKey && paymentStatus === "paid") {
+          notified.current = noticeKey;
+          toast.success("Payment verified successfully.");
+        } else if (notified.current !== noticeKey && outcome === "FAILED" && paymentStatus === "unpaid" && result === "fail") {
+          notified.current = noticeKey;
+          toast.danger("Payment failed. Nothing was charged for this attempt.");
+        }
         if (response.order.paymentStatus === "unpaid" &&
           ((outcome === "FAILED" && result !== "fail") || (outcome === "CANCELLED" && result === "success"))) {
           const next = outcome === "FAILED" ? "fail" : "cancel";
@@ -66,7 +77,7 @@ export default function PaymentResult({ orderId, attemptId, result }: {
   }, [attemptId, checkoutPath, orderId, refresh, result, router]);
 
   async function cancel() {
-    if (!data?.attempt || cancelling.current) return;
+    if (data?.attempt?.status !== "PENDING" || cancelling.current) return;
     cancelling.current = true;
     setCancelBusy(true);
     try {
@@ -74,6 +85,8 @@ export default function PaymentResult({ orderId, attemptId, result }: {
         method: "POST",
         body: JSON.stringify({ attemptId: data.attempt.id }),
       });
+      setConfirmCancel(false);
+      toast.success("Checkout cancelled.");
     } catch (error) {
       toast.danger(error instanceof Error ? error.message : "Could not cancel checkout.");
     } finally {
@@ -91,7 +104,11 @@ export default function PaymentResult({ orderId, attemptId, result }: {
     message = "Your payment was verified and your order is confirmed.";
   } else if (status === "refund_pending" || status === "refunded") {
     heading = status === "refunded" ? "Payment refunded" : "Refund pending";
-    message = status === "refunded" ? "Stripe confirmed the full refund." : "Your payment was received. The order was cancelled and a refund is being processed.";
+    message = status === "refunded"
+      ? "Stripe confirmed the full refund."
+      : data?.attempt?.refundReason === "batch_unavailable"
+        ? "The batch sold out or closed before your payment could be fulfilled. A full refund is pending."
+        : "Your payment was received. The order was cancelled and a refund is being processed.";
   } else if (data?.attempt?.status === "FAILED" || data?.attempt?.status === "CANCELLED") {
     heading = data.attempt.status === "FAILED" ? "Payment failed" : "Checkout cancelled";
     message = "Nothing was charged for this payment attempt.";
@@ -118,8 +135,8 @@ export default function PaymentResult({ orderId, attemptId, result }: {
           <div className="flex flex-wrap gap-2">
             {data.canPay && <PayNowButton orderId={orderId} label={data.attempt?.status === "PENDING" ? "Return to Checkout" : "Try payment again"} />}
             {result === "cancel" && data.attempt?.status === "PENDING" && (
-              <Button type="button" variant="outline" isDisabled={cancelBusy} onPress={cancel}>
-                {cancelBusy ? "Cancelling..." : "Cancel Checkout"}
+              <Button type="button" variant="outline" isDisabled={cancelBusy} onPress={() => setConfirmCancel(true)}>
+                Cancel Checkout
               </Button>
             )}
           </div>
@@ -132,6 +149,27 @@ export default function PaymentResult({ orderId, attemptId, result }: {
           <Button type="button" size="sm" variant="outline" isDisabled={loading || cancelBusy} onPress={reload}><FiRefreshCw aria-hidden /> Refresh status</Button>
         )}
       </div>
+      <Modal>
+        <Modal.Backdrop
+          isOpen={confirmCancel && data?.attempt?.status === "PENDING"}
+          onOpenChange={(open) => { if (!cancelBusy) setConfirmCancel(open); }}
+          isDismissable={!cancelBusy}
+          isKeyboardDismissDisabled={cancelBusy}
+        >
+          <Modal.Container size="sm" placement="center">
+            <Modal.Dialog>
+              <Modal.Header><Modal.Heading>Cancel Checkout?</Modal.Heading></Modal.Header>
+              <Modal.Body><p>This closes the current payment attempt. You can retry if the order is still eligible.</p></Modal.Body>
+              <Modal.Footer>
+                <Button type="button" variant="outline" isDisabled={cancelBusy} onPress={() => setConfirmCancel(false)}>Keep Checkout</Button>
+                <Button type="button" variant="danger" isDisabled={cancelBusy} aria-busy={cancelBusy} onPress={cancel}>
+                  {cancelBusy ? "Cancelling..." : "Cancel Checkout"}
+                </Button>
+              </Modal.Footer>
+            </Modal.Dialog>
+          </Modal.Container>
+        </Modal.Backdrop>
+      </Modal>
     </div>
   );
 }

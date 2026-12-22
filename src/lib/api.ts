@@ -3,6 +3,13 @@ import { fetchJwtToken, getJwtTokenCookie } from "@/lib/jwt-cookie";
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
+export async function openCheckout(orderId: string) {
+  const { url } = await apiFetch<{ url: string }>(`/payments/checkout/${orderId}`, { method: "POST" });
+  const checkout = new URL(url);
+  if (checkout.origin !== "https://checkout.stripe.com") throw new Error("Invalid Stripe Checkout URL.");
+  window.location.assign(checkout.href);
+}
+
 export class PublicApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);

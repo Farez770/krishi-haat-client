@@ -3,7 +3,7 @@ import { Leaf, ShieldCheck, Truck, Wallet } from "lucide-react";
 const steps = [
   { icon: Leaf, title: "Choose a Harvest", text: "Browse open batches from verified farms." },
   { icon: Wallet, title: "Pre-order in kg", text: "Pick the exact kg you need before harvest." },
-  { icon: ShieldCheck, title: "Pay Securely", text: "Pay through SSLCommerz sandbox checkout." },
+  { icon: ShieldCheck, title: "Pay Securely", text: "Pay through Stripe Checkout." },
   { icon: Truck, title: "Get It Delivered", text: "Receive fresh produce after harvest." },
 ];
 

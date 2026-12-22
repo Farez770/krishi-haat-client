@@ -31,7 +31,7 @@ const statusLabels: Record<NextStatus, string> = {
 
 type BatchAction = { type: "delete" | "status"; batch: HarvestBatch };
 
-const columns = ["Batch", "Crop", "District", "Harvest date", "Price / kg", "Available / total", "Status", "Actions"];
+const columns = ["Batch", "Crop", "District", "Harvest date", "Price / kg", "Sold / total", "Status", "Actions"];
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
   timeZone: "UTC",
@@ -135,21 +135,22 @@ export default function MyBatches({ canUploadImage }: { canUploadImage: boolean 
                       <Table.Cell className="whitespace-nowrap">{dateFormat.format(new Date(batch.harvestDate))}</Table.Cell>
                       <Table.Cell className="whitespace-nowrap">৳{amountFormat.format(batch.pricePerKg)}</Table.Cell>
                       <Table.Cell className="whitespace-nowrap">
-                        {amountFormat.format(batch.availableKg)} / {amountFormat.format(batch.totalKg)} kg
+                        {amountFormat.format(batch.totalKg - batch.availableKg)} / {amountFormat.format(batch.totalKg)} kg
+                        <p className="text-xs text-gray-600">{amountFormat.format(batch.availableKg)} kg available</p>
                       </Table.Cell>
                       <Table.Cell>
                         <Chip color={statusColors[batch.status]} variant="soft" className="capitalize">{batch.status}</Chip>
                       </Table.Cell>
                       <Table.Cell>
                         <div className="flex flex-wrap gap-1.5">
-                          <Button type="button" size="sm" variant="outline" isDisabled={batch.status !== "open"} onPress={() => setEditingBatch(batch)} aria-label={`Edit ${batch.title}`}>
+                          <Button type="button" size="sm" variant="outline" isDisabled={!canUploadImage || batch.status !== "open"} onPress={() => setEditingBatch(batch)} aria-label={`Edit ${batch.title}`}>
                             <FiEdit2 aria-hidden /> Edit
                           </Button>
                           <Button
                             type="button"
                             size="sm"
                             variant="ghost"
-                            isDisabled={nextStatuses[batch.status].length === 0}
+                            isDisabled={!canUploadImage || nextStatuses[batch.status].length === 0}
                             onPress={() => setAction({ type: "status", batch })}
                             aria-label={`Update status for ${batch.title}`}
                           >
@@ -165,7 +166,7 @@ export default function MyBatches({ canUploadImage }: { canUploadImage: boolean 
                             type="button"
                             size="sm"
                             variant="ghost"
-                            isDisabled={batch.availableKg < batch.totalKg}
+                            isDisabled={!canUploadImage || batch.availableKg < batch.totalKg}
                             onPress={() => setAction({ type: "delete", batch })}
                             aria-label={`Delete ${batch.title}`}
                             aria-describedby={batch.availableKg < batch.totalKg ? `sold-stock-${batch._id}` : undefined}
@@ -303,7 +304,7 @@ function BatchActionModal({
                   </Select>
                   {nextStatus === "cancelled" && (
                     <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-                      Cancelling is permanent. The batch cannot be reopened.
+                      Cancelling is permanent. Paid orders will move to Refund Pending.
                     </p>
                   )}
                 </div>

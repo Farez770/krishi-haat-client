@@ -4,6 +4,10 @@ import { MongoClient } from "mongodb";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
 import { isDistrict } from "@/lib/districts";
 
+if (process.env.NODE_ENV === "production" && !process.env.BETTER_AUTH_SECRET) {
+  throw new Error("BETTER_AUTH_SECRET is required in production.");
+}
+
 const mongoUrl =
   process.env.MONGODB_URL ||
   process.env.Mongodb_URI ||

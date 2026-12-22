@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Popover } from "@heroui/react";
+import { Popover, toast } from "@heroui/react";
 import { ChevronDown, LayoutDashboard, LogOut } from "lucide-react";
 import ProfileAvatar from "@/components/profile-avatar";
 import { authClient } from "@/lib/auth-client";
@@ -35,10 +35,16 @@ export default function AuthBtn() {
   const user = jwtUser as AuthUser | null;
 
   async function logout() {
-    await authClient.signOut();
-    clearJwtTokenCookie();
-    router.push("/");
-    router.refresh();
+    try {
+      const { error } = await authClient.signOut();
+      if (error) throw new Error(error.message || "Could not log out.");
+      clearJwtTokenCookie();
+      toast.success("Logged out successfully.");
+      router.push("/");
+      router.refresh();
+    } catch (error) {
+      toast.danger(error instanceof Error ? error.message : "Could not log out.");
+    }
   }
 
   if (!user) {

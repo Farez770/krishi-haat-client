@@ -1616,3 +1616,11 @@ These instructions apply to the KrishiHaat project only, until the project is co
 - The navbar's existing AI Assistant page now connects to Express, with buyer sign-in guidance, duplicate-submit protection, loading, and retryable errors. The README and Express environment template document setup.
 - One live Gemini API check through Express passed with MongoDB fixtures, verifying matching district, budget, quantity, and exclusion of the over-budget batch. The same smoke test verified unauthenticated, wrong-role, and invalid-history rejection. Temporary fixtures were removed.
 - Targeted ESLint, TypeScript, server syntax checks, and `git diff --check` passed.
+
+### FS14 — Final Assignment Review
+
+- The original Assignment-10_CAT_0008 brief is authoritative. The final audit table in PROJECT_REQUIREMENTS.md supersedes historical phase notes. Optional features were excluded.
+- Closed mandatory gaps in authenticated page redirects, verified batch writes, public closed-batch details, payment initiation and outcome handling, checkout cancellation, batch sold totals, custom 404, loading UI, environment setup and README.
+- Next.js production build, TypeScript, targeted ESLint and Express syntax checks passed. A focused HTTP/MongoDB smoke test using mocked Stripe verified the four challenges, trusted pricing, duplicate/concurrent fulfillment, payment retries, status synchronization and refunds.
+- Git history clears the minimums with 35 client and 21 server non-merge commits. No commits or deployments were made in FS14.
+- Remaining submission work is deployment, required seed data, working examiner accounts and live URLs, Google OAuth and live Stripe sandbox verification. Configure Express Stripe webhooks and production return URLs, BetterAuth trusted origins and server CORS on deployment.

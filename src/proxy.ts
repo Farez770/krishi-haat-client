@@ -25,6 +25,14 @@ export async function proxy(request: NextRequest) {
     }
   }
 
+  const isAuthPage = ["/login", "/register"].includes(request.nextUrl.pathname);
+  if (isAuthPage) {
+    if (tokenIsValid) return NextResponse.redirect(new URL("/dashboard", request.url));
+    const response = NextResponse.next();
+    if (token) response.cookies.delete(JWT_COOKIE_NAME);
+    return response;
+  }
+
   if (!tokenIsValid) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set(
@@ -46,5 +54,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*"],
+  matcher: ["/dashboard/:path*", "/login", "/register"],
 };
