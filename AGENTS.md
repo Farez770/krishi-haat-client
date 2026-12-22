@@ -1690,3 +1690,5 @@ These instructions apply to the KrishiHaat project only, until the project is co
 
 - The deployed Express app bypassed local initialization in `index.js`. Database-dependent routes now await a shared connection and the existing index initialization, including authenticated reads, public listings, health and verified Stripe callbacks.
 - The existing deployment reported `database: false` and public listing HTTP 503 before the fix. The exported app was tested locally against MongoDB for cold and warm requests. The deployment still needs to be updated and rechecked.
+
+- Follow-up confirmed that GitHub `main` still pointed to `15afa3a` while the database readiness fix was local at `9e15be0`. The exported app succeeded under production settings without executing `index.js`. Connection and index initialization failures now log only the stage, error type, and safe driver code.
