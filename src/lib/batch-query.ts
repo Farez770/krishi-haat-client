@@ -52,7 +52,8 @@ export function parseBatchQuery(params: QueryReader): BatchQuery {
     : DEFAULT_BATCH_SORT;
 
   const rawPage = Number(params.get("page"));
-  const page = Number.isInteger(rawPage) && rawPage >= 1 ? rawPage : 1;
+  const page = rawPage >= 1 && Number.isSafeInteger(rawPage) &&
+    Number.isSafeInteger((rawPage - 1) * BATCHES_PER_PAGE) ? rawPage : 1;
 
   return { search, category, district, sort, page };
 }

@@ -3,6 +3,21 @@ import { fetchJwtToken, getJwtTokenCookie } from "@/lib/jwt-cookie";
 export const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 
+export class PublicApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+export async function publicApiFetch<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, { cache: "no-store", signal });
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new PublicApiError(response.status, data?.message || "Could not load harvest batches.");
+  }
+  return response.json();
+}
+
 // Send a request to the Express API with the JWT in the Authorization header.
 async function sendRequest(path: string, options: RequestInit, token: string) {
   return fetch(`${API_BASE_URL}${path}`, {

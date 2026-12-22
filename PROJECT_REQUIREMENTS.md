@@ -29,7 +29,7 @@ working checklist, not a marketing document.
 | `[ ]` | Not started |
 | `[!]` | Deviation or decision needed (current implementation does not match the requirement) |
 
-**Last status review** — 2026-12-22, after FS04.9 Batch Actions and FS04.10 Operator Batch Management Review.
+**Last status review** — 2026-12-22, after FS05 and FS06 Public Harvest Batch Frontend Integration.
 Statuses must be re-verified before being changed.
 
 ---
@@ -120,7 +120,9 @@ These are hard requirements. Missing any of them can cost all marks.
 - `[x]` Admin crop management UI (`/dashboard/admin/crops`) — FS02.5 implemented the read-only list UI (real `GET /crops/all` data, HeroUI Table + Active/Inactive Chips, loading/error/empty states); FS02.6.1/FS02.6.2 wired Add Crop fully (image validation, server-side ImgBB upload, `POST /crops`, toasts, reset+close+refresh); FS02.7.1 enabled Edit Crop (HeroUI Modal prefilled from crop, current image display, optional replacement upload, `PATCH /crops/:id` via `apiFetch`, validation, loading/duplicate-submit guard, toasts, close+refresh on success, preserve values on failure); FS02.7.2 enabled Activate/Deactivate through one reusable HeroUI confirmation modal (`PATCH /crops/:id` with `{ isActive: !crop.isActive }`, loading/duplicate guard, success/error toasts, close+refresh on success, cancel sends no request); FS02.7.3 enabled Delete through a HeroUI confirmation modal with permanent-deletion warning (`DELETE /crops/:id`, loading/duplicate guard, success toast + close + refresh, server error toast including 409 when a batch uses the crop, cancel sends no request)
 - `[x]` Shared image upload endpoint — `POST /api/uploads/image` (Next.js server route in `src/app/api/uploads/image/route.ts`, admins and verified operators via `getCurrentUser()` as of FS04.6.2, server-only `IMGBB_API_KEY`, JPG/PNG/WebP max 5 MB, returns `201 { url }`). Add/Edit Crop use `src/lib/upload-image.ts`. Remote ImgBB images are not deleted when a crop is deleted or replaced.
 
-## 3.3 `batches` — `[~]` final Mongoose model + create/my-batches/update/status/delete APIs done (FS04.2–FS04.5.3); public list/details APIs pending
+## 3.3 `batches` — `[~]` final model, operator management, and public reads complete; Orders and Payments integration pending
+
+**Public reads (FS05 and FS06).** The Express routes use no `/api` prefix and require no token. `GET /batches` returns open batches including sold-out batches in `{ batches, total, page, totalPages, perPage }`. Query parameters are `search` (literal case-insensitive title or crop name, up to 100 characters), `category`, `district`, `sort` (`latest`, `price-asc`, `price-desc`, `harvest-asc`), `page` (positive integer, default 1), and optional `limit=9`. Repeated, unknown, and invalid parameters return 400. Valid out-of-range pages clamp to the last page. Empty results have page 1 and zero total pages. `GET /batches/:id` returns an open batch, including sold-out batches, with 400 for malformed IDs and 404 for missing or non-open batches. `GET /batches/latest` returns an array of up to six latest open batches with positive stock. Public responses include farm and operator names and omit the operator email and ID.
 
 **Current model (FS04.2):** `krishi-haat-server/src/modules/batches/batch.model.js`
 (cropId ObjectId ref Crop, cropName + category snapshots with crop category enum, title, description, image, district, harvestDate, totalKg, availableKg 0..totalKg, pricePerKg, minOrderKg 1..totalKg, deliveryCharge >= 0, status, operatorId ObjectId ref User, operatorName, operatorEmail, farmName, createdAt)
@@ -302,9 +304,9 @@ Required final fields:
 
 | Page | Required route | Access | Current status |
 |---|---|---|---|
-| Home | `/` | Public | `[x]` (mock data) |
-| Harvest Batches | `/batches` | Public | `[~]` UI complete, data is mock, filtering is client-side |
-| Batch Details | `/batches/[id]` | Public (ordering needs user login) | `[~]` temporary scaffold only |
+| Home | `/` | Public | `[x]` live batch preview |
+| Harvest Batches | `/batches` | Public | `[x]` live data and server-side search, filters, sorting, and pagination |
+| Batch Details | `/batches/[id]` | Public (ordering needs user login) | `[x]` live details and pre-order eligibility UI; order creation pending |
 | About / How it works | `/about` | Public | `[x]` |
 | Login | `/login` | Public (logged-in → dashboard) | `[x]` |
 | Register | `/register` | Public (logged-in → dashboard) | `[x]` |
@@ -371,7 +373,7 @@ Required final fields:
 - `[x]` Hero subtitle
 - `[x]` Buttons: Browse Harvests `/batches` and Sell Your Harvest `/register`
 - `[x]` Motion animation on the banner and batch cards (entrance / hover / scroll reveal)
-- `[~]` "Open Harvest Batches" shows 6 latest `open` batches with `availableKg > 0` — currently **mock preview data**, not the real 6 latest from MongoDB
+- `[x]` "Open Harvest Batches" displays up to six newest open batches with stock using `GET /batches/latest` and the shared animated card.
 - `[x]` Cards equal height/width, with image, title, crop name, district, harvest date, price/kg, available kg, farm name, View Details
 - `[x]` "How KrishiHaat Works" — 4 steps: Choose a Harvest → Pre-order in kg → Pay Securely → Get It Delivered After Harvest
 - `[x]` Extra section: "Crops in Season" (+ trust points), theme-consistent and professional
@@ -383,27 +385,26 @@ Required final fields:
 
 ## 10.1 `/batches`
 
-- `[~]` Responsive grid 3 / 2 / 1 columns — UI done, data is mock
+- `[x]` Responsive grid 3 / 2 / 1 columns uses the live public API.
 - `[x]` Same card component as Home
 - `[x]` `availableKg: 0` shows Sold Out badge and disables ordering
 - `[x]` Friendly empty state
-- `[~]` Search / filter / sort / pagination UI exists but runs on **client-side mock data** (see Challenge 1 & 3)
+- `[x]` Search, filters, sorts, and nine-item pagination use the public API. Loading, error/retry, and empty states are displayed.
 
 ## 10.2 `/batches/[id]`
 
-- `[ ]` Large image, title, crop name + category
-- `[ ]` Description, district, harvest date, price/kg, minimum order, delivery charge
-- `[ ]` `availableKg` out of `totalKg` (progress bar preferred)
-- `[ ]` Operator summary (farm name, operator name, district)
-- `[~]` Non-existent batch → `notFound()` works, but page is a temporary scaffold
-- `[!]` Requires real batch data source
+- `[x]` Large image, title, crop name and category from `GET /batches/:id`.
+- `[x]` Description, district, harvest date, price/kg, minimum order, and delivery charge.
+- `[x]` `availableKg` out of `totalKg` with a stock progress bar.
+- `[x]` Operator summary with farm name, operator name, and district.
+- `[x]` Invalid, missing, and non-open batches use the existing `notFound()` UI.
 
 ## 10.3 Pre-order flow (users only)
 
-- `[ ]` "Pre-order Now" button
-- `[ ]` Logged-out user → `/login`, then back to the batch page
-- `[ ]` Operator/Admin → button hidden or disabled with note "Only buyers can place orders."
-- `[ ]` Sold out / not open / harvest date passed → disabled with reason
+- `[~]` "Pre-order Now" is in place. Eligible signed-in buyers see an unavailable button until the order form is implemented.
+- `[x]` Signed-out visitors on eligible batches are sent to `/login` with the batch detail return URL.
+- `[x]` Operators and admins are ineligible with a buyer-only explanation on otherwise eligible batches.
+- `[x]` Sold-out and expired-harvest batches show disabled pre-order with a reason. Non-open batches use the public not-found UI.
 - `[ ]` Order form: Name + Email read-only, Phone, Delivery District, Delivery Address, Quantity (kg)
 - `[ ]` Live price summary: `kg × pricePerKg + deliveryCharge = total`
 - `[ ]` Client-side quantity validation (whole number, ≥ minOrderKg, ≤ availableKg)
@@ -611,13 +612,11 @@ Required final fields:
 
 # 21. Challenge 1 — Server-Side Search, Filter & Sort
 
-- `[~]` Search bar (batch title or crop name) — UI exists, filtering is client-side
-- `[~]` Filters: crop category + district — UI exists, filtering is client-side
-- `[~]` Sort dropdown: Price: Low to High, Price: High to Low, Harvest Date: Soonest — UI exists, sorting is client-side
-- `[ ]` All of it must run **on the server with MongoDB** (no client `.filter()`)
+- `[x]` The public controls use the API for title/crop search, category/district filters, and latest, price, and harvest-date sorting.
+- `[x]` The API runs search, filters, and sorting in MongoDB.
 - `[x]` Filters stored in the URL so a reload keeps the same results (`useSearchParams` + `router.push`)
-- `[ ]` API: `GET /api/batches?search=mango&category=Fruit&district=Rajshahi&sort=price-asc`
-- `[ ]` Query built in the batch service
+- `[x]` API: `GET /batches?search=mango&category=Fruit&district=Rajshahi&sort=price-asc` (current Express routes omit `/api`).
+- `[x]` Query built in the batch service.
 
 ---
 
@@ -644,7 +643,7 @@ Required final fields:
 | `POST /api/batches`, `PATCH /api/batches/:id`, `DELETE /api/batches/:id`, `PATCH /api/batches/:id/status`, `GET /api/batches/:id/orders`, `GET /api/operator/stats` | `verifyToken`, `verifyOperator` | `[~]` `POST /batches` final create API (active-crop validation, FS04.3), `PATCH /batches/:id` update API (owner-only, open-only, stock recalculation, FS04.5.1, verified 24/24 checks), `PATCH /batches/:id/status` status API (owner-only, allowed transitions only, conditional atomic update, FS04.5.2, verified 20/20 checks), and `DELETE /batches/:id` delete API (owner-only, temporary sold-stock protection, conditional atomic delete, FS04.5.3, verified 18/18 checks) exist with no `/api` prefix and use `verifyOperatorRole` so unverified owners can manage existing batches; batch orders/stats missing |
 | `GET /api/batches/my-batches` | `verifyToken`, `verifyOperatorRole` (operator role; verification not required for viewing) | `[x]` `GET /batches/my-batches` exists (no `/api` prefix, FS04.4, verified 13/13 checks); own batches only, all statuses, newest first, raw array / `[]`; unverified operators allowed to view while `POST /batches` stays blocked |
 | `POST/PATCH/DELETE /api/crops`, `GET /api/admin/users`, `PATCH /api/admin/users/:id/verify`, `GET /api/admin/batches`, `GET /api/admin/payments`, `GET /api/admin/stats` | `verifyToken`, `verifyAdmin` | `[~]` `POST /crops`, `GET /crops/all`, `PATCH /crops/:id`, `DELETE /crops/:id` exist (no `/api` prefix); `GET /admin/users`, `PATCH /admin/users/:id/verify`, `PATCH /admin/users/:id/unverify` exist (no `/api` prefix, FS03.2/FS03.3); operator pending/verify exist; admin batches, payments, stats missing |
-| `GET /api/batches`, `GET /api/batches/:id`, `GET /api/crops` | Public | `[~]` `GET /crops` public active list exists (no `/api` prefix, FS02.3); public batch endpoints missing |
+| `GET /api/batches`, `GET /api/batches/:id`, `GET /api/crops` | Public | `[x]` `GET /batches`, `GET /batches/:id`, `GET /batches/latest`, and `GET /crops` require no token and use no `/api` prefix |
 
 - Preserved route: `GET /crops/active` → `verifyToken`, `verifyVerifiedOperatorOrAdmin` (verified operator or admin) returns active crops (added FS02.2, preserved FS02.3).
 
@@ -653,11 +652,11 @@ Required final fields:
 # 23. Challenge 3 — Server-Side Pagination
 
 - `[x]` Previous / Next buttons and page numbers in the UI
-- `[~]` 9 batches per page (mock client-side pagination)
-- `[ ]` Backend reads `page` and `limit` from the query
-- `[ ]` Backend returns the page plus the total count (`batches`, `total`, `page`, `totalPages`)
-- `[ ]` Pagination resets to page 1 when search/filter/sort changes (UI already resets; must work with the API)
-- `[ ]` Use `Promise.all([find().sort().skip().limit(), countDocuments()])`
+- `[x]` The listing uses the backend's nine-item page and pagination metadata.
+- `[x]` Backend reads `page` and accepts optional `limit=9`.
+- `[x]` Backend returns `batches`, `total`, `page`, `totalPages`, and `perPage`.
+- `[x]` The URL and API page reset to 1 when search, filters, or sort changes.
+- `[x]` API reads the page and matching document count in parallel, with a second page query if a request is clamped to the last page.
 
 ---
 
@@ -725,7 +724,7 @@ Required final fields:
 
 # 28. Suggested Build Order (remaining work)
 
-1. **Server foundation:** `/api` prefix migration (with frontend) and public `batches` list/details API with server-side search/filter/sort/pagination (Challenges 1 & 3). Crop CRUD APIs (FS02.3), the final `batches` model (FS04.2), and batch creation from the verified-operator form (FS04.6.3) are complete.
+1. **Public batches:** Home, the harvest listing, and batch details use the public APIs. The pre-order form, payments, and coordinated `/api` prefix migration remain pending.
 2. **Operator features:** Add Batch, My Batches, open-batch editing, Delete, and Update Status are complete and reviewed (FS04.10). View Orders stays disabled. Batch orders, the confirmed-order deletion guard, order-status synchronization, Stripe refunds, and operator stats aggregation are pending. Add concurrency-safe stock updates before Stripe payment decrement.
 3. **Orders + Stripe:** order creation, Stripe checkout, webhooks/verification, payment pages, atomic no-overselling (Challenge 4), payment records.
 4. **Admin features:** crops CRUD (list UI done in FS02.5; Add Crop fully wired to ImgBB upload + `POST /crops` in FS02.6.2; Edit Crop modal wired to `PATCH /crops/:id` with optional image replacement in FS02.7.1; Activate/Deactivate wired through one reusable HeroUI confirmation modal in FS02.7.2; Delete wired through a HeroUI confirmation modal with 409/error handling in FS02.7.3), users management complete and reviewed (APIs in FS03.2/FS03.3; `/dashboard/admin/users` table UI in FS03.4, role filter in FS03.5, Verify/Unverify modal in FS03.6; FS03.7 removed the legacy overview verification UI and legacy `/admin/operators/...` endpoints), all batches, transactions, overview analytics + chart.

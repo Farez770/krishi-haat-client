@@ -3,9 +3,7 @@ import type { CropCategory } from "@/lib/crop-categories";
 // Matches the Batch status enum from the assignment specification.
 export type BatchStatus = "open" | "dispatched" | "delivered" | "cancelled";
 
-// Final assignment-compatible harvest batch shape.
-// The temporary mock data in src/data/mock-batches.ts follows this same shape,
-// so replacing mock data with the real API later will be straightforward.
+// Harvest batch shape for authenticated operator management.
 export type HarvestBatch = {
   _id: string;
   cropId: string;
@@ -44,9 +42,11 @@ export type BatchQuery = {
   page: number;
 };
 
-// Shape a future GET /batches endpoint will return.
+export type PublicHarvestBatch = Omit<HarvestBatch, "operatorEmail">;
+
+// Public GET /batches response.
 export type BatchListResult = {
-  batches: HarvestBatch[];
+  batches: PublicHarvestBatch[];
   total: number;
   page: number;
   totalPages: number;

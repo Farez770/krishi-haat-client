@@ -26,7 +26,7 @@ type BatchFiltersProps = {
   onSortChange: (value: BatchQuery["sort"]) => void;
   onClearFilters: () => void;
   canClearFilters: boolean;
-  total: number;
+  total: number | null;
   startIndex: number;
   endIndex: number;
 };
@@ -73,6 +73,7 @@ export default function BatchFilters({
               onChange={(event) => onSearchChange(event.target.value)}
               placeholder="Search by crop or harvest title..."
               autoComplete="off"
+              maxLength={100}
               className={`${fieldClass} pl-10 pr-10`}
             />
             {searchText ? (
@@ -188,7 +189,9 @@ export default function BatchFilters({
           aria-live="polite"
           aria-atomic="true"
         >
-          {total === 0
+          {total === null
+            ? " "
+            : total === 0
             ? "0 harvest batches found"
             : `Showing ${startIndex}–${endIndex} of ${total} harvest batches`}
         </p>

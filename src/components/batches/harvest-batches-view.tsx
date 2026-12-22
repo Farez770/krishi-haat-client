@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useReducedMotion } from "framer-motion";
+import { Alert, Button } from "@heroui/react";
+import { FiRefreshCw } from "react-icons/fi";
+import BatchGridSkeleton from "@/components/batches/batch-card-skeleton";
 import BatchEmptyState from "@/components/batches/batch-empty-state";
 import BatchFilters from "@/components/batches/batch-filters";
 import BatchPagination from "@/components/batches/batch-pagination";
@@ -13,8 +16,8 @@ import {
   hasActiveBatchFilters,
   parseBatchQuery,
 } from "@/lib/batch-query";
-import { queryMockBatches } from "@/lib/mock-batch-service";
-import type { BatchQuery } from "@/types/batch";
+import { publicApiFetch } from "@/lib/api";
+import type { BatchListResult, BatchQuery } from "@/types/batch";
 
 const SEARCH_DEBOUNCE_MS = 350;
 
@@ -23,9 +26,6 @@ const SEARCH_DEBOUNCE_MS = 350;
  *
  * Search, category, district, sort and page live in the URL:
  * /batches?search=mango&category=Fruit&district=Rajshahi&sort=price-asc&page=1
- *
- * TEMPORARY: results come from queryMockBatches() until the real GET /batches
- * API is implemented on the Express server.
  */
 export default function HarvestBatchesView() {
   const router = useRouter();
@@ -36,8 +36,33 @@ export default function HarvestBatchesView() {
   // Read and sanitize the current URL query parameters.
   const query = useMemo(() => parseBatchQuery(searchParams), [searchParams]);
 
-  // TEMPORARY mock-data processing (replace with the server API later).
-  const result = useMemo(() => queryMockBatches(query), [query]);
+  const apiPath = buildBatchesHref(query);
+  const [retry, setRetry] = useState(0);
+  const requestKey = `${apiPath}|${retry}`;
+  const [response, setResponse] = useState<
+    { key: string; result: BatchListResult } | { key: string; error: string } | null
+  >(null);
+  const currentResponse = response?.key === requestKey ? response : null;
+  const result = currentResponse && "result" in currentResponse ? currentResponse.result : null;
+  const error = currentResponse && "error" in currentResponse ? currentResponse.error : null;
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function loadBatches() {
+      try {
+        const result = await publicApiFetch<BatchListResult>(apiPath, controller.signal);
+        if (!controller.signal.aborted) setResponse({ key: requestKey, result });
+      } catch {
+        if (!controller.signal.aborted) {
+          setResponse({ key: requestKey, error: "Could not load harvest batches. Please try again." });
+        }
+      }
+    }
+
+    loadBatches();
+    return () => controller.abort();
+  }, [apiPath, requestKey]);
 
   // Local text state so typing feels smooth before the debounced URL update.
   const [searchText, setSearchText] = useState(query.search);
@@ -57,8 +82,9 @@ export default function HarvestBatchesView() {
     (changes: Partial<BatchQuery>) => {
       const nextQuery: BatchQuery = {
         ...query,
+        search: searchText.trim(),
         ...changes,
-        page: changes.page ?? 1,
+        page: searchText.trim() === query.search ? changes.page ?? 1 : 1,
       };
 
       const nextHref = buildBatchesHref(nextQuery, pathname);
@@ -69,7 +95,7 @@ export default function HarvestBatchesView() {
       // scroll: false keeps the page steady while filters change.
       router.push(nextHref, { scroll: false });
     },
-    [pathname, query, router],
+    [pathname, query, router, searchText],
   );
 
   // Debounce search typing so the URL updates after a short pause.
@@ -87,13 +113,13 @@ export default function HarvestBatchesView() {
   // If the page number in the URL is out of range, replace it with the
   // clamped page (for example ?page=99 becomes the last real page).
   useEffect(() => {
-    if (query.page === result.page) return;
+    if (!result || query.page === result.page) return;
 
     router.replace(
       buildBatchesHref({ ...query, page: result.page }, pathname),
       { scroll: false },
     );
-  }, [pathname, query, result.page, router]);
+  }, [pathname, query, result, router]);
 
   const handleClearFilters = useCallback(() => {
     setSearchText("");
@@ -107,6 +133,7 @@ export default function HarvestBatchesView() {
   const handlePageChange = useCallback(
     (nextPage: number) => {
       if (
+        !result ||
         nextPage < 1 ||
         nextPage > result.totalPages ||
         nextPage === result.page
@@ -124,12 +151,12 @@ export default function HarvestBatchesView() {
         });
       });
     },
-    [pushQuery, result.page, result.totalPages, shouldReduceMotion],
+    [pushQuery, result, shouldReduceMotion],
   );
 
   const startIndex =
-    result.total === 0 ? 0 : (result.page - 1) * result.perPage + 1;
-  const endIndex = Math.min(result.page * result.perPage, result.total);
+    result?.total ? (result.page - 1) * result.perPage + 1 : 0;
+  const endIndex = result ? Math.min(result.page * result.perPage, result.total) : 0;
   const canClearFilters =
     hasActiveBatchFilters(query) || searchText.length > 0;
 
@@ -146,13 +173,29 @@ export default function HarvestBatchesView() {
         onSortChange={(sort) => pushQuery({ sort })}
         onClearFilters={handleClearFilters}
         canClearFilters={canClearFilters}
-        total={result.total}
+        total={result?.total ?? null}
         startIndex={startIndex}
         endIndex={endIndex}
       />
 
       <div id="harvest-batch-results" className="mt-8 scroll-mt-24">
-        {result.batches.length === 0 ? (
+        {error ? (
+          <div className="space-y-4 rounded-2xl border border-green-100 bg-white p-5">
+            <Alert status="danger">
+              <Alert.Indicator />
+              <Alert.Content>
+                <Alert.Title>{error}</Alert.Title>
+              </Alert.Content>
+            </Alert>
+            <Button type="button" variant="outline" onPress={() => setRetry((current) => current + 1)}>
+              <FiRefreshCw aria-hidden /> Try again
+            </Button>
+          </div>
+        ) : !result ? (
+          <div role="status" aria-label="Loading harvest batches">
+            <BatchGridSkeleton />
+          </div>
+        ) : result.batches.length === 0 ? (
           <BatchEmptyState onClearFilters={handleClearFilters} />
         ) : (
           <>

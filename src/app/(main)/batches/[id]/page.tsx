@@ -1,64 +1,166 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { FiArrowLeft, FiClock } from "react-icons/fi";
-import { findMockBatchById } from "@/lib/mock-batch-service";
+import { connection } from "next/server";
+import { Alert, Button, Chip } from "@heroui/react";
+import { FiArrowLeft, FiMapPin, FiShoppingBag } from "react-icons/fi";
+import { PublicApiError, publicApiFetch } from "@/lib/api";
+import { getCurrentUser } from "@/lib/auth-server";
+import type { PublicHarvestBatch } from "@/types/batch";
 
-// The shared Navbar calls usePathname(), and this dynamic [id] route reads
-// params at request time. Allow blocking navigation like the dashboard routes.
 export const instant = false;
 
 export const metadata: Metadata = {
   title: "Batch Details | KrishiHaat",
-  description:
-    "Preview a harvest batch on KrishiHaat. Full batch details and pre-ordering are coming in the next phase.",
+  description: "View a harvest batch, its available stock, and the farm behind it.",
 };
 
-type BatchDetailsPageProps = {
-  params: Promise<{ id: string }>;
-};
+const dateFormat = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "long",
+  timeZone: "UTC",
+});
 
-// TEMPORARY SCAFFOLD (Phase F03.1)
-// Only exists so the listing's View Details button never leads to a broken
-// link. The full Batch Details page, pre-order form and payment flow will be
-// implemented in a later phase.
-export default async function BatchDetailsPage({
-  params,
-}: BatchDetailsPageProps) {
+const numberFormat = new Intl.NumberFormat("en-BD", { maximumFractionDigits: 3 });
+
+const backLink = "/batches";
+const actionClass = "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-green-700 px-5 py-3 font-semibold text-white transition hover:bg-green-800";
+
+export default async function BatchDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const batch = findMockBatchById(id);
+  if (!/^[a-f\d]{24}$/i.test(id)) notFound();
 
-  if (!batch) {
-    notFound();
+  let batch: PublicHarvestBatch;
+  try {
+    batch = await publicApiFetch<PublicHarvestBatch>(`/batches/${id}`);
+  } catch (error) {
+    if (error instanceof PublicApiError && (error.status === 400 || error.status === 404)) {
+      notFound();
+    }
+
+    return (
+      <section className="mx-auto max-w-3xl space-y-5 px-4 py-12 sm:px-6">
+        <Alert status="danger">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>Could not load this harvest batch</Alert.Title>
+            <Alert.Description>Please try again later.</Alert.Description>
+          </Alert.Content>
+        </Alert>
+        <Link href={backLink} className={actionClass}>
+          <FiArrowLeft aria-hidden /> Back to Harvest Batches
+        </Link>
+      </section>
+    );
   }
 
+  await connection();
+  // Pre-order eligibility uses the current request time on the server.
+  // eslint-disable-next-line react-hooks/purity
+  const requestTime = Date.now();
+  const user = await getCurrentUser();
+  const soldOut = batch.availableKg <= 0;
+  const harvestDate = new Date(batch.harvestDate);
+  let preorderMessage = "";
+
+  if (batch.status !== "open") {
+    preorderMessage = "This batch is closed for pre-orders.";
+  } else if (soldOut) {
+    preorderMessage = "This batch is sold out.";
+  } else if (harvestDate.getTime() <= requestTime) {
+    preorderMessage = "The harvest date has passed.";
+  } else if (user?.role === "operator" || user?.role === "admin") {
+    preorderMessage = "Only buyers can place orders.";
+  }
+
+  const details = [
+    { label: "Harvest date", value: dateFormat.format(harvestDate) },
+    { label: "Price per kg", value: `৳${numberFormat.format(batch.pricePerKg)}` },
+    { label: "Minimum order", value: `${numberFormat.format(batch.minOrderKg)} kg` },
+    { label: "Delivery charge", value: `৳${numberFormat.format(batch.deliveryCharge)}` },
+  ];
+
   return (
-    <section className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8 lg:py-16">
-      <article className="rounded-3xl border border-green-100 bg-white p-6 shadow-sm sm:p-8">
-        <span className="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
-          <FiClock className="size-4" aria-hidden /> Temporary details preview
-        </span>
+    <section className="mx-auto max-w-7xl space-y-6 px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
+      <Link href={backLink} className="inline-flex items-center gap-2 text-sm font-semibold text-green-800 hover:text-green-950">
+        <FiArrowLeft aria-hidden /> Back to Harvest Batches
+      </Link>
 
-        <p className="mt-5 text-sm font-semibold text-green-700">
-          {batch.cropName} · {batch.category}
-        </p>
-        <h1 className="mt-2 text-3xl font-bold leading-tight tracking-tight text-gray-900 sm:text-4xl">
-          {batch.title}
-        </h1>
+      <article className="grid overflow-hidden rounded-3xl border border-green-100 bg-white shadow-sm lg:grid-cols-2">
+        {/* API batch images are hosted remotely. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={batch.image}
+          alt={batch.title}
+          className="h-64 w-full bg-green-50 object-cover sm:h-96 lg:h-full"
+        />
 
-        <div className="mt-6 rounded-2xl border border-green-100 bg-green-50/60 p-4 text-sm leading-7 text-green-900">
-          The full Batch Details page and pre-order flow will be implemented in
-          the next phase. This temporary page confirms the listing&apos;s View
-          Details link works correctly.
+        <div className="min-w-0 space-y-6 p-5 sm:p-8">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Chip color="success" variant="soft">{batch.cropName}</Chip>
+              <Chip variant="soft">{batch.category}</Chip>
+              <Chip color={soldOut ? "danger" : "success"} variant="soft" className="capitalize">
+                {soldOut ? "Sold Out" : batch.status}
+              </Chip>
+            </div>
+            <h1 className="break-words text-3xl font-bold tracking-tight text-green-950 sm:text-4xl">
+              {batch.title}
+            </h1>
+            <p className="flex items-center gap-2 text-sm text-green-800">
+              <FiMapPin aria-hidden /> {batch.district}
+            </p>
+            <p className="whitespace-pre-wrap break-words text-sm leading-6 text-gray-700 sm:text-base">
+              {batch.description}
+            </p>
+          </div>
+
+          <dl className="grid grid-cols-2 gap-4 rounded-2xl bg-green-50 p-4">
+            {details.map(({ label, value }) => (
+              <div key={label}>
+                <dt className="text-sm text-gray-600">{label}</dt>
+                <dd className="font-semibold text-green-950">{value}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <div className="space-y-2">
+            <p className="font-semibold text-green-950">
+              {numberFormat.format(batch.availableKg)} of {numberFormat.format(batch.totalKg)} kg available
+            </p>
+            <progress
+              aria-label="Available harvest stock"
+              value={batch.availableKg}
+              max={batch.totalKg}
+              className="block h-2 w-full overflow-hidden rounded-full accent-green-700"
+            />
+          </div>
+
+          <div className="rounded-2xl border border-green-100 p-4">
+            <h2 className="font-semibold text-green-950">Farm and operator</h2>
+            <p className="mt-1 text-sm text-gray-700">{batch.farmName}</p>
+            <p className="text-sm text-gray-700">{batch.operatorName} · {batch.district}</p>
+          </div>
+
+          <div>
+            {!preorderMessage && !user ? (
+              <Link
+                href={{ pathname: "/login", query: { redirect: `/batches/${batch._id}` } }}
+                className={actionClass}
+              >
+                <FiShoppingBag aria-hidden /> Pre-order Now
+              </Link>
+            ) : (
+              <>
+                <Button type="button" isDisabled aria-describedby="preorder-message" className="min-h-11">
+                  <FiShoppingBag aria-hidden /> Pre-order Now
+                </Button>
+                <p id="preorder-message" className="mt-2 text-sm text-gray-600">
+                  {preorderMessage || "Online pre-orders are coming soon."}
+                </p>
+              </>
+            )}
+          </div>
         </div>
-
-        <Link
-          href="/batches"
-          className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl border border-black/10 bg-green-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-green-800 md:text-base"
-        >
-          <FiArrowLeft className="size-4" aria-hidden /> Back to Harvest
-          Batches
-        </Link>
       </article>
     </section>
   );

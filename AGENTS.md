@@ -1531,3 +1531,20 @@ These instructions apply to the KrishiHaat project only, until the project is co
 - Targeted ESLint and TypeScript passed. A live smoke test of the new actions covered the three transitions, final-status and sold-stock restrictions, disabled View Orders, dismissal without a request, loading and the duplicate-submit guard, successful deletion, and a stale-stock 409 with the dialog retained. Temporary MongoDB records were removed.
 - The final review reused the verified creation, upload, listing, and editing results from FS04.6.3–FS04.8. View Orders remains disabled. Batch order pages, confirmed-order deletion protection, order-status synchronization, Stripe refunds, and concurrency-safe stock editing remain pending. Operator overview aggregation and list pagination also remain pending.
 - Suggested commit message is `feat(operator): confirm harvest batch status and deletion`.
+
+### FS05 and FS06 — Public Harvest Batch APIs (backend complete)
+
+- The existing batch router exposes `GET /batches`, `GET /batches/:id`, and `GET /batches/latest` without authentication or an `/api` prefix. The static routes are registered ahead of the ID route. Protected operator route handlers and authorization are unchanged.
+- Listing returns open batches including sold-out batches. MongoDB handles case-insensitive literal search in title or crop name, category and district filters, and the frontend's four sort keys. The API validates parameters, uses nine records per page, clamps pages beyond the last match, and returns `{ batches, total, page, totalPages, perPage }`.
+- Details return an open batch or 400 for a malformed ID and 404 for a missing or non-open batch. The Home endpoint returns up to six newest open batches with positive stock. Public projections omit the internal operator ID and email.
+- `node --check` passed on the three changed server files. An isolated Express instance against MongoDB verified result filtering and sorting, literal search, pagination, invalid parameters and IDs, sold-out visibility, Home preview, public field projection, and signed-out rejection on existing protected operator routes. Temporary batch fixtures were removed.
+- Frontend integration, the coordinated `/api` prefix migration, and public query indexes remain pending. Literal substring search and offset pagination may be expensive as the collection grows.
+- Suggested commit message is `feat(batches): add public harvest batch APIs`.
+
+### FS05 and FS06 — Public Harvest Batch Frontend Integration (complete)
+
+- The listing requests `GET /batches` without auth, uses server counts and pages, and preserves the existing animated grid and URL controls. Search, filters, and sort reset pagination. Superseded requests are cancelled and the grid has loading, retry, and empty states.
+- Details fetch `GET /batches/:id` on the server and display the full batch information, stock progress, and farm/operator summary. Invalid or unavailable batches use `notFound()`. The pre-order CTA uses the current user, status, stock, and harvest date. Eligible signed-out visitors retain the detail URL through login. Eligible signed-in buyers see a disabled CTA pending the Orders form.
+- Home renders live `GET /batches/latest` results through the shared animated card. The replaced public batch mock files were removed. Backend code was untouched.
+- Targeted ESLint, TypeScript, `npm run build`, and a live browser smoke test passed. The smoke test covered listing pagination, URL search, sort and filter resets, sold-out visibility, empty/error/retry, six Home cards, details, not-found, login return URLs, and buyer/operator/sold-out/expired eligibility. Temporary fixtures were removed. The production build required network access for the existing Google Fonts.
+- The pre-order form, Orders, payments, the coordinated `/api` prefix migration, and public query indexes remain pending.

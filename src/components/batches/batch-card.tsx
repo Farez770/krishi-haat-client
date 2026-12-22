@@ -4,18 +4,19 @@
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { FiArrowRight, FiCalendar, FiMapPin } from "react-icons/fi";
-import type { HarvestBatch } from "@/types/batch";
+import type { PublicHarvestBatch } from "@/types/batch";
 
 function formatHarvestDate(value: string) {
   return new Date(value).toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: "UTC",
   });
 }
 
 type HarvestBatchCardProps = {
-  batch: HarvestBatch;
+  batch: PublicHarvestBatch;
   index?: number;
 };
 
