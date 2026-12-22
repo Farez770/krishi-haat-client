@@ -1608,3 +1608,11 @@ These instructions apply to the KrishiHaat project only, until the project is co
 - My Profile reuses BetterAuth self-updates for all roles. Email, role, and verification cannot be changed through the profile form. Server checks validate profile inputs and operator-only farm names. Existing Google authentication and photo handling remain in place.
 - Navbar, Dashboard top bar, and My Profile share a HeroUI avatar with photo, initials, and icon fallback. Profile save refreshes the JWT and server-rendered dashboard data.
 - Targeted ESLint, TypeScript, and a live smoke test passed for signup with and without an image, authenticated ImgBB upload, protected fields, profile save, and immediate name and initials in the Dashboard and Navbar. Temporary MongoDB accounts were removed. The ImgBB test image and the existing Google OAuth end-to-end verification remain outside this phase's cleanup and checks.
+
+### FS13 — Gemini AI Assistant Integration (complete)
+
+- Buyer-only `POST /ai/chat` uses the installed `@google/genai` SDK with `gemini-3.1-flash-lite` by default. `GEMINI_API_KEY` is required on Express and `GEMINI_MODEL` is optional. The configured key's model catalogue listed the default Flash model.
+- Gemini uses recent conversation turns and real crop and batch context to interpret preferences and answer general platform questions. For discovery, MongoDB applies the inferred filters and supplies all displayed batch names, prices, and stock. Results are limited to five eligible batches. No chat data is persisted.
+- The navbar's existing AI Assistant page now connects to Express, with buyer sign-in guidance, duplicate-submit protection, loading, and retryable errors. The README and Express environment template document setup.
+- One live Gemini API check through Express passed with MongoDB fixtures, verifying matching district, budget, quantity, and exclusion of the over-budget batch. The same smoke test verified unauthenticated, wrong-role, and invalid-history rejection. Temporary fixtures were removed.
+- Targeted ESLint, TypeScript, server syntax checks, and `git diff --check` passed.

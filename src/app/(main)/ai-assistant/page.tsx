@@ -34,7 +34,6 @@ export default function AiAssistantPage() {
         </div>
       </section>
 
-      {/* Chat container preview */}
       <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8 lg:py-12">
         <div className="relative mx-auto max-w-4xl lg:max-w-5xl">
           <div
@@ -60,10 +59,6 @@ export default function AiAssistantPage() {
                     Seasonal crop &amp; pre-order guide
                   </p>
                 </div>
-                <span className="ml-auto hidden items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-green-50 ring-1 ring-white/15 sm:inline-flex">
-                  <span className="size-2 rounded-full bg-lime-300" aria-hidden />
-                  Preview
-                </span>
               </div>
             </div>
 

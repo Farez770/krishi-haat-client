@@ -29,7 +29,7 @@ working checklist, not a marketing document.
 | `[ ]` | Not started |
 | `[!]` | Deviation or decision needed (current implementation does not match the requirement) |
 
-**Last status review** — 2026-12-22, after FS12 Profile Management and Registration Enhancement.
+**Last status review** — 2026-12-22, after FS13 Gemini AI Assistant Integration.
 Statuses must be re-verified before being changed.
 
 ---
@@ -43,9 +43,9 @@ These are hard requirements. Missing any of them can cost all marks.
 - `[ ]` At least **20 meaningful client commits** with descriptive messages (current: **17**)
 - `[ ]` At least **12 meaningful server commits** with descriptive messages (current: **7**)
 - `[~]` Frontend configuration keys in **`.env.local`** (current: `.env` only)
-- `[~]` MongoDB / BetterAuth / JWT / Stripe / Gemini credentials in server `.env` (exists; Stripe + Gemini not added yet)
+- `[~]` Server-side environment configuration is documented. Gemini was verified locally, and deployed Stripe verification remains pending.
 - `[x]` Server environment validation (FS01.2.1, verified): `MONGODB_URL`, `PORT`, `CLIENT_URL`, `BETTER_AUTH_URL` are validated at startup; valid explicit URLs are required in production; safe localhost defaults remain in development; the server exits non-zero without listening if config is invalid or the initial MongoDB connection fails
-- `[!]` `GEMINI_API_KEY` currently exists in the **client** `.env` and is unused by client code → remove from client, keep on server only
+- `[x]` `GEMINI_API_KEY` is configured only on the Express server.
 - `[~]` `.env.example` was ignored by Git in both repos. Server fixed in FS01.2.1 (`.env.example` is now trackable with safe placeholders; `.env` and `.env.*` stay ignored). Client `.env.example` is still ignored
 - `[~]` Modular server pattern (route + controller + service + model per feature) — done for `admin`, `batches`, `crops`; `orders`, `payments`, `ai` modules still needed
 - `[~]` Design must be original and not resemble module/conceptual/assignment projects (own design exists; similarity cannot be verified here)
@@ -65,7 +65,7 @@ These are hard requirements. Missing any of them can cost all marks.
 | AuthZ | JWT + role-based auth | `[x]` `jose` + BetterAuth JWT plugin |
 | Backend | Node.js, Express (modular), MongoDB + Mongoose | `[x]` Express 5 + Mongoose 9 |
 | Payment | ~~SSLCommerz~~ → **Stripe** | `[ ]` not installed / not implemented |
-| AI | Google Gemini API | `[ ]` not installed / not implemented |
+| AI | Google Gemini API | `[x]` official SDK and buyer chat integrated |
 
 ---
 
@@ -568,15 +568,12 @@ Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_RETURN_BASE_URL` o
 - `[x]` UI: `/ai-assistant` page reachable from the navbar
 - `[x]` Clean interface with welcome message and suggested questions
 - `[x]` Chat input, conversation state, loading state UI, error state UI
-- `[ ]` Server-side `modules/ai` (route + controller + service) calling Gemini
-- `[ ]` Gemini API key used **only** on the Express server (`.env`)
-- `[ ]` Client calls our own API (e.g. `POST /api/ai/chat`), never Gemini directly
-- `[ ]` Clear system instruction so the model behaves as a friendly KrishiHaat farm-produce assistant and stays on topic
-- `[ ]` Send real database context (open batches / crop list) with the prompt
-- `[ ]` Loading state shown while the AI is thinking
-- `[ ]` Friendly error message if the request fails or the free-tier limit is reached
-- `[ ]` README explains what the AI feature does
-- `[!]` Remove `GEMINI_API_KEY` from the client environment
+- `[x]` Buyer-only `POST /ai/chat` uses the official Gemini SDK through the Express AI module.
+- `[x]` The Gemini key is server-only and the client calls the Express API.
+- `[x]` The instruction keeps Gemini focused on harvest discovery and KrishiHaat help. The request includes a bounded sample of active crops and open batches plus recent conversation turns.
+- `[x]` Gemini interprets preferences. MongoDB applies crop, category, district, quantity, and budget filters. Batch names, prices, and stock in discovery replies come from server queries.
+- `[x]` Loading, retry, signed-out access, and friendly validation, provider, and quota errors.
+- `[x]` README documents the feature and server-only configuration.
 
 ---
 
@@ -648,7 +645,7 @@ Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_RETURN_BASE_URL` o
 
 | API | Middlewares | Status |
 |---|---|---|
-| Buyer orders, buyer payments, and buyer AI | `verifyToken`, `verifyUser` | `[~]` `POST /orders`, `GET /orders/my-orders`, and `GET /orders/:id` are buyer-only. Payments and AI remain pending. |
+| Buyer orders, buyer payments, and buyer AI | `verifyToken`, `verifyUser` | `[x]` Buyer order, Checkout, payment history, and `POST /ai/chat` endpoints use both middleware. |
 | `POST /api/batches`, `PATCH /api/batches/:id`, `DELETE /api/batches/:id`, `PATCH /api/batches/:id/status`, `GET /api/batches/:id/orders`, `GET /api/operator/stats` | `verifyToken`, `verifyOperator` | `[~]` `POST /batches` final create API (active-crop validation, FS04.3), `PATCH /batches/:id` update API (owner-only, open-only, stock recalculation, FS04.5.1, verified 24/24 checks), `PATCH /batches/:id/status` status API (owner-only, allowed transitions only, conditional atomic update, FS04.5.2, verified 20/20 checks), and `DELETE /batches/:id` delete API (owner-only, temporary sold-stock protection, conditional atomic delete, FS04.5.3, verified 18/18 checks) exist with no `/api` prefix and use `verifyOperatorRole` so unverified owners can manage existing batches; batch orders/stats missing |
 | `GET /api/batches/my-batches` | `verifyToken`, `verifyOperatorRole` (operator role; verification not required for viewing) | `[x]` `GET /batches/my-batches` exists (no `/api` prefix, FS04.4, verified 13/13 checks); own batches only, all statuses, newest first, raw array / `[]`; unverified operators allowed to view while `POST /batches` stays blocked |
 | `POST/PATCH/DELETE /api/crops`, `GET /api/admin/users`, `PATCH /api/admin/users/:id/verify`, `GET /api/admin/batches`, `GET /api/admin/payments`, `GET /api/admin/stats` | `verifyToken`, `verifyAdmin` | `[~]` `POST /crops`, `GET /crops/all`, `PATCH /crops/:id`, `DELETE /crops/:id` exist (no `/api` prefix); `GET /admin/users`, `PATCH /admin/users/:id/verify`, `PATCH /admin/users/:id/unverify` exist (no `/api` prefix, FS03.2/FS03.3); operator pending/verify exist; admin batches, payments, stats missing |
@@ -719,7 +716,7 @@ Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_RETURN_BASE_URL` o
 4. **Batch schema:** transitional (`quantity`, `price`, string `operatorId`) vs final
    (`totalKg`, `availableKg`, `pricePerKg`, `minOrderKg`, `deliveryCharge`, `cropId`, ObjectId refs).
    → Decision: introduce the final schema with a migration/back-compat plan.
-5. **Env files:** client uses `.env` instead of `.env.local`; `GEMINI_API_KEY` sits in the client env;
+5. **Env files:** client uses `.env` instead of `.env.local`; `GEMINI_API_KEY` is server-only;
    client `.env.example` is still gitignored. Server side is fixed: `.env.example` is trackable and
    server env validation + fail-fast DB startup are implemented (FS01.2.1). FS02.6.2 uses the
    server-only `IMGBB_API_KEY` in the client `.env` from the Next.js route handler
@@ -739,5 +736,5 @@ Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_RETURN_BASE_URL` o
 4. **Admin features:** crops CRUD (list UI done in FS02.5; Add Crop fully wired to ImgBB upload + `POST /crops` in FS02.6.2; Edit Crop modal wired to `PATCH /crops/:id` with optional image replacement in FS02.7.1; Activate/Deactivate wired through one reusable HeroUI confirmation modal in FS02.7.2; Delete wired through a HeroUI confirmation modal with 409/error handling in FS02.7.3), users management complete and reviewed (APIs in FS03.2/FS03.3; `/dashboard/admin/users` table UI in FS03.4, role filter in FS03.5, Verify/Unverify modal in FS03.6; FS03.7 removed the legacy overview verification UI and legacy `/admin/operators/...` endpoints), all batches, transactions, overview analytics + chart.
 5. **Shared profile:** `/dashboard/profile` with image upload.
 6. **Batch details + pre-order UI:** real data, order form, live price summary, role/sold-out guards.
-7. **AI:** `modules/ai` Gemini chat with real batch/crop context; wire the existing chat UI.
+7. **AI:** Gemini chat and live crop and batch discovery are implemented (FS13).
 8. **Polish:** 404 page, loading skeletons, empty states, confirmation modals, seed data, README, env cleanup, deployment, commit count top-up.

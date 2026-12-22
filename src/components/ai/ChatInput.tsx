@@ -40,9 +40,6 @@ export default function ChatInput({ onSend, isLoading }: ChatInputProps) {
           <FiHelpCircle className="size-4" aria-hidden />
           Suggested questions
         </p>
-        <span className="rounded-full bg-green-50 px-3 py-1 text-xs font-medium text-green-700 ring-1 ring-green-100">
-          Preview
-        </span>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -64,6 +61,7 @@ export default function ChatInput({ onSend, isLoading }: ChatInputProps) {
       <form onSubmit={handleSubmit} className="flex items-center gap-2">
         <Input
           fullWidth
+          maxLength={800}
           disabled={isLoading}
           aria-label="Message"
           placeholder="Ask about crops, harvests or pre-orders..."

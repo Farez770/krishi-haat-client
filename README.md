@@ -20,6 +20,12 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## KrishiHaat AI Assistant
+
+Sign in as a buyer and open **AI Assistant** from the navbar. Ask about crops, pre-ordering, or available harvests by district, quantity, and budget. Gemini interprets the question, and the Express server looks up matching batches in MongoDB. Stock and prices are shown from those records. Conversations stay in memory for the current page.
+
+Set `GEMINI_API_KEY` on the Express server. `GEMINI_MODEL` optionally overrides the default Flash model. The Next.js app only needs its existing Express API URL.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:
