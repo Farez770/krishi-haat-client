@@ -29,7 +29,7 @@ working checklist, not a marketing document.
 | `[ ]` | Not started |
 | `[!]` | Deviation or decision needed (current implementation does not match the requirement) |
 
-**Last status review** — 2026-12-22, after FS13 Gemini AI Assistant Integration.
+**Last status review** — 2026-12-22, FS14 and homepage prerender follow-up.
 Statuses must be re-verified before being changed.
 
 ---
@@ -793,3 +793,5 @@ This table records the current result of comparing the full Assignment-10_CAT_00
 | Final submission | Pending Manual Verification | Verify live seed coverage, admin/verified operator/buyer test accounts and share the live site, repository links and disposable credentials through the assignment submission. |
 
 The final checks passed for the Next.js production build, standalone TypeScript, targeted ESLint and Express JavaScript syntax. The focused HTTP/MongoDB smoke test used isolated fixtures and a Stripe mock. It covered role and ownership guards, trusted pricing, unsigned/invalid webhook rejection, repeat fulfillment, concurrent stock deduction, failed attempts and retries, status synchronization, refund handling and stock edits. Live Stripe and deployment checks remain manual. Configured secrets were kept out of check output.
+
+Homepage follow-up. The latest harvest feed explicitly waits for request-time rendering inside its existing Suspense boundary. The development homepage returned 200 with live batch cards and no reported prerender error. Targeted ESLint, TypeScript and the production build passed.

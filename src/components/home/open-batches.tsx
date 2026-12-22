@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { io } from "next/cache";
 import { Suspense } from "react";
 import { FiArrowRight } from "react-icons/fi";
 import BatchGridSkeleton from "@/components/batches/batch-card-skeleton";
@@ -7,6 +8,8 @@ import { publicApiFetch } from "@/lib/api";
 import type { PublicHarvestBatch } from "@/types/batch";
 
 async function LatestBatches() {
+  await io();
+
   let batches: PublicHarvestBatch[];
 
   try {

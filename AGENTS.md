@@ -1624,3 +1624,8 @@ These instructions apply to the KrishiHaat project only, until the project is co
 - Next.js production build, TypeScript, targeted ESLint and Express syntax checks passed. A focused HTTP/MongoDB smoke test using mocked Stripe verified the four challenges, trusted pricing, duplicate/concurrent fulfillment, payment retries, status synchronization and refunds.
 - Git history clears the minimums with 35 client and 21 server non-merge commits. No commits or deployments were made in FS14.
 - Remaining submission work is deployment, required seed data, working examiner accounts and live URLs, Google OAuth and live Stripe sandbox verification. Configure Express Stripe webhooks and production return URLs, BetterAuth trusted origins and server CORS on deployment.
+
+### FS14 follow-up — Homepage prerender
+
+- `src/components/home/open-batches.tsx` calls Next.js `io()` inside the existing Suspense boundary before loading the latest batches.
+- The local development homepage returned 200 with live batch cards and no prerender error in the response. Targeted ESLint, TypeScript and the production build passed.
