@@ -109,7 +109,7 @@ export default function ChatContainer() {
           <div className="max-w-2xl rounded-2xl rounded-tl-md border border-green-100 bg-white/90 px-4 py-3 text-sm leading-7 text-gray-700 shadow-sm backdrop-blur md:text-base">
             <T>
               {
-                "আসসালামু আলাইকুম! I'm your KrishiHaat AI Assistant. I can help you learn about seasonal crops, discover harvests, and understand the pre-order process."
+                "Hello! I'm your KrishiHaat AI Assistant. I can help you learn about seasonal crops, discover harvests, and understand the pre-order process."
               }
             </T>
           </div>

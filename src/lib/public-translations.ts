@@ -183,7 +183,7 @@ export const bangla: Partial<Record<string, string>> = {
   "The assistant has reached its usage limit. Please try again later.": "সহকারীর ব্যবহারের সীমা পূর্ণ হয়েছে। পরে আবার চেষ্টা করুন।",
   "The assistant is temporarily unavailable. Please try again.": "সহকারী সাময়িকভাবে উপলভ্য নয়। আবার চেষ্টা করুন।",
   "Send a valid question of up to 800 characters.": "৮০০ অক্ষরের মধ্যে একটি বৈধ প্রশ্ন পাঠান।",
-  "Hello! I'm your KrishiHaat AI Assistant. I can help you learn about seasonal crops, discover harvests, and understand the pre-order process.": "স্বাগতম! আমি কৃষিহাটের এআই সহকারী। মৌসুমি ফসল সম্পর্কে জানতে, ফসল খুঁজতে এবং আগাম অর্ডারের পদ্ধতি বুঝতে আমি সাহায্য করতে পারি।",
+  "Hello! I'm your KrishiHaat AI Assistant. I can help you learn about seasonal crops, discover harvests, and understand the pre-order process.": "আসসালামু আলাইকুম! আমি আপনার কৃষিহাট এআই সহকারী। মৌসুমি ফসল, উপলব্ধ ফসলের ব্যাচ এবং আগাম অর্ডার প্রক্রিয়া সম্পর্কে জানতে আপনাকে সাহায্য করতে পারি।",
   "{district} · BDT {price}/kg · {stock} kg available": "{district} · প্রতি কেজি {price} টাকা · {stock} কেজি মজুত",
   "Minimum {quantity} kg · Delivery BDT {delivery}": "ন্যূনতম {quantity} কেজি · সরবরাহ খরচ {delivery} টাকা",
   "KrishiHaat Assistant is thinking...": "কৃষিহাট সহকারী উত্তর প্রস্তুত করছে...",
