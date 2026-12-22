@@ -1660,3 +1660,7 @@ These instructions apply to the KrishiHaat project only, until the project is co
 ### Manage Crops UI polish
 
 - Added a responsive crop summary derived from the existing list and styled the Add Crop button white with a green hover state. The existing mutation callbacks refresh the counts. Targeted ESLint and the whitespace check passed.
+
+### My Batches action styles
+
+- Added consistent sizing and wrapping for the outlined Edit, amber Update Status, green View Orders, and red Delete actions. Existing handlers, modals and availability rules are unchanged. Targeted ESLint and the whitespace check passed.

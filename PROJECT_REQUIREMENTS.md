@@ -770,7 +770,7 @@ This table records the current result of comparing the full Assignment-10_CAT_00
 | Buyer Payment History | Completed | Owned terminal payment attempts with batch or crop, amount, transaction ID, method, status and date. |
 | Operator overview | Completed | MongoDB aggregates owned total/open batches, sold kg and gross VALID revenue. Verification banner retained. |
 | Operator Add Batch | Completed | Active crop selection, image, future harvest and validated quantities/prices. Operator fields come from the session. New batches are open with full available stock. Zero delivery charge remains supported for the agreed free-delivery case. |
-| Operator My Batches and status rules | Completed | Required fields including sold/total, open-only edit, sold-stock floor, guarded deletion, valid transitions and owned View Orders. Cancellation confirms that paid orders enter Refund Pending. |
+| Operator My Batches and status rules | Completed | Required fields including sold/total, open-only edit, sold-stock floor, guarded deletion, valid transitions and owned View Orders. Cancellation confirms that paid orders enter Refund Pending. Row actions use consistent sizing, icons and distinct colors. |
 | Operator Batch Orders | Completed | Owned buyer and delivery details, kg, amount and order/payment status, plus total orders, kg sold, kg left and revenue. |
 | Admin overview and analytics chart | Completed | MongoDB aggregates users, operators awaiting verification, batches, gross VALID revenue and monthly orders for the chart. |
 | Admin Manage Crops | Completed | CRUD and activation with confirmation. Crops used by any batch cannot be deleted. Total, active and inactive counts are derived from the existing crop list and its refreshes. |

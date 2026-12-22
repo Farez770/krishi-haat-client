@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Chip, Label, ListBox, Modal, Select, Spinner, Table, toast } from "@heroui/react";
-import { FiEdit2, FiPackage, FiRefreshCw, FiTrash2, FiTruck } from "react-icons/fi";
+import { FiActivity, FiClipboard, FiEdit2, FiPackage, FiRefreshCw, FiTrash2, FiTruck } from "react-icons/fi";
 import EditBatchModal from "@/components/dashboard/edit-batch-modal";
 import { apiFetch } from "@/lib/api";
 import type { BatchStatus, HarvestBatch } from "@/types/batch";
@@ -37,6 +37,7 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 const amountFormat = new Intl.NumberFormat("en-BD", { maximumFractionDigits: 3 });
+const actionButtonClass = "inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium whitespace-nowrap transition-colors [&_svg]:size-3.5 [&_svg]:shrink-0";
 
 export default function MyBatches({ canUploadImage }: { canUploadImage: boolean }) {
   const [batches, setBatches] = useState<HarvestBatch[]>([]);
@@ -142,36 +143,46 @@ export default function MyBatches({ canUploadImage }: { canUploadImage: boolean 
                         <Chip color={statusColors[batch.status]} variant="soft" className="capitalize">{batch.status}</Chip>
                       </Table.Cell>
                       <Table.Cell>
-                        <div className="flex flex-wrap gap-1.5">
-                          <Button type="button" size="sm" variant="outline" isDisabled={!canUploadImage || batch.status !== "open"} onPress={() => setEditingBatch(batch)} aria-label={`Edit ${batch.title}`}>
+                        <div className="flex min-w-56 flex-wrap items-center gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            isDisabled={!canUploadImage || batch.status !== "open"}
+                            onPress={() => setEditingBatch(batch)}
+                            aria-label={`Edit ${batch.title}`}
+                            className={`${actionButtonClass} border-green-300 bg-white text-green-950 enabled:hover:bg-green-50`}
+                          >
                             <FiEdit2 aria-hidden /> Edit
                           </Button>
                           <Button
                             type="button"
                             size="sm"
-                            variant="ghost"
+                            variant="outline"
                             isDisabled={!canUploadImage || nextStatuses[batch.status].length === 0}
                             onPress={() => setAction({ type: "status", batch })}
                             aria-label={`Update status for ${batch.title}`}
+                            className={`${actionButtonClass} border-amber-400 bg-amber-50 text-amber-950 enabled:hover:bg-amber-100`}
                           >
-                            Update Status
+                            <FiActivity aria-hidden /> Update Status
                           </Button>
                           <Link
                             href={`/dashboard/operator/my-batches/${batch._id}`}
-                            className="inline-flex items-center rounded-lg px-3 text-sm font-medium text-green-800 hover:bg-green-50"
+                            className={`${actionButtonClass} border-green-300 bg-green-50 text-green-900 hover:bg-green-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
                           >
-                            View Orders
+                            <FiClipboard aria-hidden /> View Orders
                           </Link>
                           <Button
                             type="button"
                             size="sm"
-                            variant="ghost"
+                            variant="outline"
                             isDisabled={!canUploadImage || batch.availableKg < batch.totalKg}
                             onPress={() => setAction({ type: "delete", batch })}
                             aria-label={`Delete ${batch.title}`}
                             aria-describedby={batch.availableKg < batch.totalKg ? `sold-stock-${batch._id}` : undefined}
+                            className={`${actionButtonClass} border-red-300 bg-red-50 text-red-800 enabled:hover:bg-red-100`}
                           >
-                            Delete
+                            <FiTrash2 aria-hidden /> Delete
                           </Button>
                           {batch.availableKg < batch.totalKg && (
                             <span id={`sold-stock-${batch._id}`} className="sr-only">
