@@ -78,6 +78,13 @@ export default function AdminCrops() {
     };
   }, []);
 
+  const activeCount = crops.filter((crop) => crop.isActive).length;
+  const summary = [
+    { label: "Total Crops", count: crops.length },
+    { label: "Active", count: activeCount },
+    { label: "Inactive", count: crops.length - activeCount },
+  ];
+
   return (
     <div className="space-y-6">
       {/* Page header */}
@@ -99,12 +106,25 @@ export default function AdminCrops() {
         <Button
           type="button"
           onClick={() => setIsAddModalOpen(true)}
-          className="h-11 rounded-xl bg-lime-300 px-5 text-sm font-semibold text-green-950 hover:bg-lime-200"
+          className="h-11 rounded-xl bg-white px-5 text-sm font-semibold text-green-950 hover:bg-green-50"
         >
           <FiPlus aria-hidden />
           Add Crop
         </Button>
       </div>
+
+      {!loading && !error && (
+        <dl aria-label="Crop summary" className="grid grid-cols-3 gap-2 sm:gap-4">
+          {summary.map(({ label, count }) => (
+            <div key={label} className="min-w-0 rounded-xl border border-green-200 bg-white px-2.5 py-3 sm:px-4">
+              <dt className="text-xs font-medium text-green-900 sm:text-sm">{label}</dt>
+              <dd className="mt-1 break-words text-lg font-bold tabular-nums text-green-950 sm:text-xl">
+                {count.toLocaleString("en-BD")}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
 
       {/* Loading state */}
       {loading ? (

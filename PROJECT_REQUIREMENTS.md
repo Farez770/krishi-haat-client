@@ -773,7 +773,7 @@ This table records the current result of comparing the full Assignment-10_CAT_00
 | Operator My Batches and status rules | Completed | Required fields including sold/total, open-only edit, sold-stock floor, guarded deletion, valid transitions and owned View Orders. Cancellation confirms that paid orders enter Refund Pending. |
 | Operator Batch Orders | Completed | Owned buyer and delivery details, kg, amount and order/payment status, plus total orders, kg sold, kg left and revenue. |
 | Admin overview and analytics chart | Completed | MongoDB aggregates users, operators awaiting verification, batches, gross VALID revenue and monthly orders for the chart. |
-| Admin Manage Crops | Completed | CRUD and activation with confirmation. Crops used by any batch cannot be deleted. |
+| Admin Manage Crops | Completed | CRUD and activation with confirmation. Crops used by any batch cannot be deleted. Total, active and inactive counts are derived from the existing crop list and its refreshes. |
 | Admin Manage Users | Completed | Required profile fields, role filter and verification actions for operators. |
 | Admin All Batches and Transactions | Completed | Read-only batch list and transactions, server-side status filters, required columns and total VALID revenue. |
 | Shared profile | Completed | Editable name, photo, phone, district, address and operator farm name. Email, role and verification are protected. Avatar and name refresh in both navigation areas. |

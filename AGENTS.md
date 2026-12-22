@@ -1656,3 +1656,7 @@ These instructions apply to the KrishiHaat project only, until the project is co
 
 - The auth forms use native inputs without persisted credentials. They reset native values and local UI controls once BetterAuth accepts the credentials. Registration also clears the optional photo picker and preserves the pending upload in the submit handler.
 - The successful email flows replace the form route while preserving their destination. A clean-browser smoke test verified signup, login, logout and empty reopened forms. Browser-managed autofill remains enabled.
+
+### Manage Crops UI polish
+
+- Added a responsive crop summary derived from the existing list and styled the Add Crop button white with a green hover state. The existing mutation callbacks refresh the counts. Targeted ESLint and the whitespace check passed.
