@@ -7,12 +7,14 @@ import {
   Spinner, TextArea, TextField, toast,
 } from "@heroui/react";
 import { FiShoppingBag } from "react-icons/fi";
+import PayNowButton from "@/components/batches/pay-now-button";
 import { apiFetch } from "@/lib/api";
 import { DISTRICTS, isDistrict } from "@/lib/districts";
 import type { AppUser } from "@/lib/auth-server";
 import type { PublicHarvestBatch } from "@/types/batch";
 
 type SavedOrder = {
+  _id: string;
   tranId: string;
   batchTitle: string;
   quantityKg: number;
@@ -91,8 +93,7 @@ export default function PreorderForm({
           <Chip color="warning" variant="soft">Payment {order.paymentStatus}</Chip>
         </div>
         <PriceSummary subtotal={order.quantityKg * order.pricePerKg} delivery={order.deliveryCharge} total={order.totalAmount} />
-        <Button type="button" isDisabled aria-describedby="payment-note">Pay Now</Button>
-        <p id="payment-note" className="text-sm text-gray-600">Online payment is not available yet.</p>
+        <PayNowButton orderId={order._id} />
       </section>
     );
   }

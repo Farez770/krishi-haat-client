@@ -53,7 +53,7 @@ type NavItem = {
 const roleNavItems: Record<DashboardRole, NavItem[]> = {
   user: [
     { label: "Overview", href: "/dashboard/user", icon: FiGrid },
-    { label: "My Orders", icon: FiShoppingBag },
+    { label: "My Orders", href: "/dashboard/user/orders", icon: FiShoppingBag },
     { label: "Payment History", icon: FiCreditCard },
   ],
   operator: [

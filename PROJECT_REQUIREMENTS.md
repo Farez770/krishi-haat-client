@@ -29,7 +29,7 @@ working checklist, not a marketing document.
 | `[ ]` | Not started |
 | `[!]` | Deviation or decision needed (current implementation does not match the requirement) |
 
-**Last status review** — 2026-12-22, after FS07 Pre-order Form and Order Integration.
+**Last status review** ? 2026-12-22, after FS08 Hosted Checkout and Payment Results.
 Statuses must be re-verified before being changed.
 
 ---
@@ -185,7 +185,7 @@ Required final fields:
 - `[ ]` Legacy batches with `operatorId` stored as a String (transitional schema; none exist in current DB) would not match the ObjectId query in `GET /batches/my-batches` and would need migration
 - `[ ]` Crop active check + batch insert are separate operations without a transaction (tiny race if a crop is deactivated/deleted between validation and insert); crop update then legacy-batch rename sync is also sequential (no transaction)
 - `[x]` FS04.6.3 uploads the selected image and creates the batch from the final client form.
-- `[ ]` **Concurrency before payment integration (recorded in FS04.5.1/FS04.5.2):** `PATCH /batches/:id` (`updateBatchById`) is read-modify-write without a transaction or conditional atomic update. A concurrent payment decrement of `availableKg` (or another edit/status change) between the read and `save()` can be overwritten with a stale `nextTotalKg - soldKg` calculation (lost update); ownership/status check + write is also non-atomic. `PATCH /batches/:id/status` uses a single conditional atomic `findOneAndUpdate` matching id + owner + current status for the batch `status` field only, so batch status changes are race-safe, but the required order-status synchronization (confirmed → dispatched; dispatched → delivered; confirmed → cancelled + `refund_pending`), Stripe refund handling, and atomic batch+order coordination are still pending the Orders module. Before Stripe stock decrement: use MongoDB transactions and/or atomic conditional updates (`status: "open"`, expected `totalKg`/`availableKg` or version field) with retry, and reconcile edits/status changes vs in-flight orders
+- `[x]` FS08 wraps batch edits and status transitions in MongoDB transactions. The payment stock decrement is a conditional atomic update. Batch cancellation queues refunds for confirmed paid orders.
 
 ## 3.4 `orders` — `[~]` model and buyer APIs complete; checkout and order lifecycle pending
 
@@ -210,10 +210,10 @@ Required final fields:
 
 > **Batch and order coordination:**
 > - **Delete guard (FS07, verified):** `DELETE /batches/:id` preserves the sold-stock check and rejects a batch with any linked order, including pending and confirmed orders. Order creation increments an internal batch revision in the same transaction as the order insert. Deletion matches the revision it read before checking orders to prevent a concurrent create from leaving an orphaned order.
-> - **Status synchronization (FS04.5.2):** `open → dispatched` must move confirmed orders to `dispatched`; `open → cancelled` must move confirmed orders to `cancelled` with `paymentStatus: "refund_pending"` (Stripe refund flow); `dispatched → delivered` must move dispatched orders to `delivered`; batch + order updates must be atomic/coordinated and handle in-flight/pending/failed orders and payments.
+> - **Status synchronization (FS08):** batch dispatch, delivery, and cancellation update affected orders in the same transaction. Paid cancellations queue full refunds.
 > - **Concurrency (FS04.5.1–FS04.5.3):** stock decrement on validated payment must be atomic and coordinated with batch edit/status/delete and in-flight orders so stock/orders cannot oversell or overwrite each other.
 
-## 3.5 `payments` — `[ ]` not started
+## 3.5 `payments` ? `[~]` Checkout integration complete; live Stripe sandbox verification deferred to deployment
 
 | Field | Type | Requirement |
 |---|---|---|
@@ -223,7 +223,7 @@ Required final fields:
 | `valId` | String | gateway validation ID (valid payments only; Stripe equivalent = payment intent / session ID) |
 | `amount` | Number | BDT |
 | `currency` | String | `BDT` |
-| `status` | String | `VALID` \| `FAILED` \| `CANCELLED` |
+| `status` | String | `PENDING` \| `VALID` \| `FAILED` \| `CANCELLED` |
 | `cardType` | String | method returned by gateway (bKash, VISA, …) |
 | `buyerEmail`, `operatorEmail`, `cropName` | String | copied for history + analytics |
 | `createdAt` | Date | transaction time |
@@ -237,7 +237,7 @@ Required final fields:
 - `[ ]` `users` (operator) → `batches` (via `batches.operatorEmail`)
 - `[x]` `batches` → `orders` (via `orders.batchId`)
 - `[x]` `users` (buyer) → `orders` (via `orders.buyerId`; email is stored as a snapshot)
-- `[ ]` `orders` → `payments` (one order can have several attempts; linked by `orderId` + `tranId`)
+- `[x]` Orders link to payments via `orderId` and `tranId`. Each eligible unpaid order can retry after an attempt fails or expires. Attempt records are preserved. One pending or valid attempt per order is enforced.
 
 ---
 
@@ -249,8 +249,8 @@ Required final fields:
 - `[x]` 4. A verified operator creates a batch from an **active** crop with `status: 'open'` and `availableKg = totalKg`. FS04.6.3 verified the client upload and creation flow and checked the persisted fields.
 - `[~]` 5. The buyer API validates the batch and quantity and saves a `pending`/`unpaid` order with a server-calculated total and unique `tranId`. The client form and Stripe checkout remain pending.
 - `[ ]` 6. Payment success → validate with Stripe → order `confirmed`/`paid` + VALID payment record + `availableKg` decremented; failure/cancel → `failed` + FAILED/CANCELLED record
-- `[~]` 7. Operator moves batch `open → dispatched → delivered`; all confirmed orders follow — batch status transitions are enforced by `PATCH /batches/:id/status` (FS04.5.2, verified 20/20 checks), but updating the orders is pending the Orders module
-- `[~]` 8. Operator cancels an open batch → all confirmed orders `cancelled` + `paymentStatus: refund_pending` — `open → cancelled` batch status transition is enforced by `PATCH /batches/:id/status` (FS04.5.2, verified 20/20 checks), but order cancellation and Stripe refund handling are pending the Orders module
+- `[x]` 7. Operator dispatch updates confirmed orders to dispatched. Delivery updates dispatched orders to delivered in the same batch transaction.
+- `[x]` 8. Cancelling an open batch cancels confirmed orders and queues paid orders for Stripe refunds. A successful refund changes payment status to `refunded`.
 
 ---
 
@@ -413,7 +413,7 @@ Required final fields:
 - `[x]` Client validates whole-number quantity against the batch minimum and available stock.
 - `[x]` Server-side quantity validation checks whole kilograms, the minimum order, and available stock.
 - `[~]` The server recalculates the total and creates a `pending`/`unpaid` order with a unique `tranId`. Stripe payment initialization is pending.
-- `[x]` The form submits only the five accepted fields, prevents duplicate in-flight submissions, and preserves values after errors. The saved summary shows pending order and unpaid payment status, with Pay Now disabled until FS08.
+- `[x]` The form submits only the five accepted fields, prevents duplicate in-flight submissions, and preserves values after errors. The saved summary shows pending order and unpaid payment status. Pay Now opens Stripe Checkout.
 
 ---
 
@@ -480,7 +480,7 @@ Required final fields:
 - `[x]` Backend status API ready: `PATCH /batches/:id/status` (FS04.5.2, verified 20/20 checks) — owner-only from fresh `req.user`, accepts only `status`, enforces `open → dispatched`, `open → cancelled`, `dispatched → delivered`, rejects final/invalid transitions atomically, updates only `status`
 - `[x]` FS04.9 Update Status confirms the allowed transitions through a HeroUI modal and calls `PATCH /batches/:id/status`. Delivered and cancelled batches have Update Status disabled. Both action modals guard duplicate submits, show toasts, and refresh the table after success.
 - `[ ]` View Orders remains disabled until the batch order list is implemented.
-- `[x]` FS04.10 reviewed verified-operator creation, owned listing, open-only edits, and the new delete and status actions against this checklist. Prior verification covers creation, listing, and editing. New live checks cover the three transitions, sold-stock and final-status restrictions, duplicate-submit prevention, delete success, and stale-stock rejection. Confirmed-order protection, order-status synchronization, Stripe refunds, and concurrency-safe stock editing remain open for Orders and Payments.
+- `[x]` FS04.10 reviewed verified-operator creation, owned listing, open-only edits, and the new delete and status actions against this checklist. Prior verification covers creation, listing, and editing. New live checks cover the three transitions, sold-stock and final-status restrictions, duplicate-submit prevention, delete success, and stale-stock rejection. Later FS07 and FS08 added confirmed-order protection, order-status synchronization, Stripe refund handling, and concurrency-safe stock editing.
 
 ## 13.4 `/dashboard/operator/my-batches/[id]` (Batch Orders)
 
@@ -541,20 +541,25 @@ Required final fields:
 
 # 16. Stripe Payment Integration (replaces SSLCommerz)
 
-- `[ ]` Stripe SDK installed **on the server only**; secret key in server `.env`
+**FS08 backend contract.** `POST /payments/checkout/:orderId` returns `{ url }` to the owning buyer. `POST /payments/checkout/:orderId/cancel` expires an open Checkout Session. `POST /payments/webhook` verifies Stripe's signature on the raw body and retrieves Checkout and PaymentIntent data before fulfillment. The Express return URLs forward to the client, which requests authenticated, server-verified payment status. Verified paid orders atomically deduct stock and become confirmed, or keep a VALID payment and enter the refund workflow if ineligible. Batch edits and status synchronization use MongoDB transactions. An eligible unpaid order can have multiple attempts, with only one pending or valid attempt at a time. Each paid attempt can record one confirmed full refund. A successful full refund changes the order's payment status to `refunded`.
+
+Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_RETURN_BASE_URL` on the server. See the FS08 entry in AGENTS.md for sandbox webhook setup and verified checks. Payment result pages are implemented. Webhook deployment configuration and live sandbox verification are deferred.
+
+
+- `[x]` Official Stripe SDK installed on the server. Sandbox secrets are server-only.
 - `[ ]` Publishable key (if used) via client environment variable, never the secret key
-- `[ ]` Buyer pays the full order amount in BDT at pre-order time
+- `[~]` Checkout uses the full stored order amount in BDT minor units. Live sandbox verification is pending.
 - `[ ]` Flow step 1: client calls protected `POST /api/orders` (or `/api/payment/init`)
 - `[x]` Flow step 2: server validates rules, calculates `totalAmount`, and saves order `pending`/`unpaid` with unique `tranId`.
-- `[ ]` Flow step 3: server creates a Stripe Checkout Session (amount, currency `BDT`, metadata: `tranId`/`orderId`, buyer details, success/cancel URLs pointing to the **deployed server**)
-- `[ ]` Flow step 4: server returns the Stripe checkout URL; client redirects the buyer
-- `[ ]` Success: server verifies the payment (webhook and/or retrieval) and checks **amount + `tranId`** match the order
-- `[ ]` Only if valid: order → `confirmed`/`paid`, VALID payment record saved, `availableKg` decremented, redirect to `/payment/success`
-- `[ ]` Fail/Cancel: order → `failed`, FAILED/CANCELLED payment record saved, redirect to `/payment/fail` or `/payment/cancel`
-- `[ ]` `/payment/success` page: batch, kg, amount, transaction ID + button to My Orders
-- `[ ]` `/payment/fail` and `/payment/cancel`: clear "nothing was charged" message + button back to the batch
+- `[x]` Server creates or reuses Checkout with trusted pricing, order metadata, and configured server URLs.
+- `[x]` Pay Now opens the backend-provided Stripe Checkout URL.
+- `[x]` The webhook verifies the Stripe signature and retrieves Stripe payment data before fulfillment.
+- `[x]` Verified eligible payments confirm the order, record a VALID payment, and deduct stock atomically.
+- `[x]` Terminal failure and expiration update payment and order state. The protected cancel endpoint expires an open Checkout Session.
+- `[x]` `/payment/success` shows server-verified payment state, batch, kilograms, amount, transaction ID, and a My Orders link.
+- `[x]` `/payment/fail` and `/payment/cancel` show the verified attempt outcome, a link back to the batch, and retry for eligible unpaid orders. They only state that no charge was made after a verified terminal unpaid attempt.
 - `[ ]` Test with Stripe test cards; **never trust the amount sent by the client**
-- `[!]` Stripe success/cancel URLs must point to the deployed server, not localhost
+- `[~]` Set `STRIPE_RETURN_BASE_URL` to the deployed Express HTTPS URL and `CLIENT_URL` to the Next.js site. Live verification is deferred to deployment.
 
 ---
 
@@ -666,11 +671,11 @@ Required final fields:
 
 # 24. Challenge 4 — No Overselling
 
-- `[ ]` Atomic conditional update after payment validation:
+- `[x]` Atomic conditional update after payment validation:
   `findOneAndUpdate({ _id: batchId, status: 'open', availableKg: { $gte: quantityKg } }, { $inc: { availableKg: -quantityKg } }, { new: true })`
-- `[ ]` If the update returns `null`: order → `cancelled` + `paymentStatus: refund_pending`, keep the VALID payment record, redirect with a "sold out, refund pending" message
-- `[ ]` Never read `availableKg`, subtract in JavaScript, and save it back
-- `[ ]` Must be tested with two concurrent payments for the last kg
+- `[~]` Verified ineligible payments are recorded and queued for refund. The client displays the verified refund state.
+- `[x]` Payment stock deduction uses conditional `$inc`, with transaction-safe batch editing.
+- `[x]` Concurrent payments for the last stock were exercised with mocked Stripe and real MongoDB.
 
 ---
 
@@ -729,8 +734,8 @@ Required final fields:
 # 28. Suggested Build Order (remaining work)
 
 1. **Public batches:** Home, the harvest listing, and batch details use the public APIs. The pre-order form, payments, and coordinated `/api` prefix migration remain pending.
-2. **Operator features:** Batch management and order-based deletion protection are complete. View Orders stays disabled. Batch orders, order-status synchronization, Stripe refunds, and operator stats aggregation are pending. Add concurrency-safe stock updates before Stripe payment decrement.
-3. **Orders + Stripe:** Buyer order APIs are complete. Add client pre-order and order history flows, Stripe checkout, webhooks/verification, payment pages, atomic no-overselling (Challenge 4), and payment records.
+2. **Operator features:** Batch management, deletion protection, order-status synchronization, and refund queuing are implemented. View Orders remains disabled. Batch orders and operator stats aggregation are pending.
+3. **Orders + Stripe:** The server implements Checkout, verified fulfillment, and refund reconciliation. Configure the deployed webhook and verify with a live Stripe sandbox.
 4. **Admin features:** crops CRUD (list UI done in FS02.5; Add Crop fully wired to ImgBB upload + `POST /crops` in FS02.6.2; Edit Crop modal wired to `PATCH /crops/:id` with optional image replacement in FS02.7.1; Activate/Deactivate wired through one reusable HeroUI confirmation modal in FS02.7.2; Delete wired through a HeroUI confirmation modal with 409/error handling in FS02.7.3), users management complete and reviewed (APIs in FS03.2/FS03.3; `/dashboard/admin/users` table UI in FS03.4, role filter in FS03.5, Verify/Unverify modal in FS03.6; FS03.7 removed the legacy overview verification UI and legacy `/admin/operators/...` endpoints), all batches, transactions, overview analytics + chart.
 5. **Shared profile:** `/dashboard/profile` with image upload.
 6. **Batch details + pre-order UI:** real data, order form, live price summary, role/sold-out guards.
