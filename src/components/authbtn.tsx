@@ -1,10 +1,10 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Popover } from "@heroui/react";
-import { ChevronDown, LayoutDashboard, LogOut, UserRound } from "lucide-react";
+import { ChevronDown, LayoutDashboard, LogOut } from "lucide-react";
+import ProfileAvatar from "@/components/profile-avatar";
 import { authClient } from "@/lib/auth-client";
 import { clearJwtTokenCookie } from "@/lib/jwt-cookie";
 import { useJwtUser } from "@/lib/use-jwt-user";
@@ -70,17 +70,7 @@ export default function AuthBtn() {
           aria-label="Open profile menu"
           className="flex items-center gap-2 rounded-full border border-green-700 bg-white p-1 pr-2 transition hover:bg-green-50"
         >
-          <span className="grid size-8 place-items-center overflow-hidden rounded-full bg-green-700 text-white">
-            {user.image ? (
-              <img
-                src={user.image}
-                alt={user.name ?? "Profile"}
-                className="size-full object-cover"
-              />
-            ) : (
-              <UserRound className="size-4" />
-            )}
-          </span>
+          <ProfileAvatar image={user.image} name={user.name} size="sm" />
           <ChevronDown className="size-4 text-green-700" />
         </button>
       </Popover.Trigger>
@@ -90,17 +80,7 @@ export default function AuthBtn() {
         className="z-50 w-64 rounded-2xl border border-green-200 bg-white p-3 shadow-xl"
       >
         <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center overflow-hidden rounded-full bg-green-700 text-white">
-            {user.image ? (
-              <img
-                src={user.image}
-                alt={user.name ?? "Profile"}
-                className="size-full object-cover"
-              />
-            ) : (
-              <UserRound className="size-5" />
-            )}
-          </span>
+          <ProfileAvatar image={user.image} name={user.name} size="md" />
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">
               {user.name ?? "KrishiHaat user"}
@@ -125,6 +105,7 @@ export default function AuthBtn() {
           <LayoutDashboard className="size-4" />
           Dashboard
         </Link>
+        <Link href="/dashboard/profile" className="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-green-50">My Profile</Link>
 
         <button
           type="button"

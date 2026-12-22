@@ -1601,3 +1601,10 @@ These instructions apply to the KrishiHaat project only, until the project is co
 - `GET /admin/batches` returns a read-only batch list, and `GET /admin/payments` returns terminal transactions and gross VALID revenue. Both support the assignment's server-side status filter and use the existing admin middleware. Revenue does not change when the transactions filter changes.
 - All Batches and Transactions have enabled sidebar links, responsive HeroUI tables, loading, error, and empty states. Manage Crops, Manage Users, and payment processing were preserved. No chart package was needed.
 - A live MongoDB smoke test verified admin-only access, monthly order counts, VALID-only revenue, stock calculations, filters, and the existing Manage Users endpoint. Temporary fixtures were removed.
+
+### FS12 — Profile Management and Registration Enhancement (complete)
+
+- Buyer and operator signup support an optional photo preview and removal. The shared ImgBB helper uploads the photo only after signup creates an authenticated session. The profile upload purpose allows signed-in accounts without changing the default crop and batch permissions. If upload fails, the account is retained and the user can retry from My Profile.
+- My Profile reuses BetterAuth self-updates for all roles. Email, role, and verification cannot be changed through the profile form. Server checks validate profile inputs and operator-only farm names. Existing Google authentication and photo handling remain in place.
+- Navbar, Dashboard top bar, and My Profile share a HeroUI avatar with photo, initials, and icon fallback. Profile save refreshes the JWT and server-rendered dashboard data.
+- Targeted ESLint, TypeScript, and a live smoke test passed for signup with and without an image, authenticated ImgBB upload, protected fields, profile save, and immediate name and initials in the Dashboard and Navbar. Temporary MongoDB accounts were removed. The ImgBB test image and the existing Google OAuth end-to-end verification remain outside this phase's cleanup and checks.

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -8,6 +8,8 @@ import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth-client";
 import { DISTRICTS } from "@/lib/districts";
 import { fetchJwtToken } from "@/lib/jwt-cookie";
+import ProfilePhotoPicker from "@/components/profile-photo-picker";
+import { uploadImage } from "@/lib/upload-image";
 import {
   FiChevronDown,
   FiEye,
@@ -56,9 +58,12 @@ export default function RegisterPage() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const submitting = useRef(false);
 
   async function handleEmailSignUp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting.current) return;
 
     const formData = new FormData(event.currentTarget);
     const name = String(formData.get("name") || "").trim();
@@ -114,6 +119,7 @@ export default function RegisterPage() {
       return;
     }
 
+    submitting.current = true;
     setLoading(true);
 
     const signUpData = {
@@ -136,8 +142,6 @@ export default function RegisterPage() {
         },
       );
 
-      setLoading(false);
-
       if (error) {
         toast.danger(
           error.code === "USER_ALREADY_EXISTS"
@@ -158,6 +162,22 @@ export default function RegisterPage() {
         return;
       }
 
+      if (photo) {
+        try {
+          const image = await uploadImage(photo, "profile");
+          const { error } = await authClient.updateUser({ image });
+          if (error) throw new Error(error.message);
+          if (!await fetchJwtToken()) {
+            toast.warning("Photo saved. Your profile will refresh on the next sign-in.");
+          }
+        } catch (error) {
+          toast.danger(error instanceof Error ? `Account created. ${error.message}` : "Account created. Could not save the profile photo.");
+          router.push("/dashboard/profile");
+          router.refresh();
+          return;
+        }
+      }
+
       toast.success("Account created successfully.");
 
       router.push(
@@ -165,8 +185,10 @@ export default function RegisterPage() {
       );
       router.refresh();
     } catch {
-      setLoading(false);
       toast.danger("Something went wrong. Please try again.");
+    } finally {
+      submitting.current = false;
+      setLoading(false);
     }
   }
 
@@ -265,6 +287,7 @@ export default function RegisterPage() {
                 </div>
 
                 <form onSubmit={handleEmailSignUp} className="mt-3 space-y-2">
+                  <ProfilePhotoPicker disabled={loading} onChange={setPhoto} />
                   <div>
                     <span className="text-sm font-semibold text-green-950">
                       Account Type

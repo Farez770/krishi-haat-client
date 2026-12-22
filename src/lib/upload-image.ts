@@ -39,14 +39,14 @@ export function validateImageFile(file: File): string | null {
   return null;
 }
 
-export async function uploadImage(file: File): Promise<string> {
+export async function uploadImage(file: File, purpose?: "profile"): Promise<string> {
   const formData = new FormData();
   formData.append("image", file);
 
   let response: Response;
 
   try {
-    response = await fetch("/api/uploads/image", {
+    response = await fetch(purpose === "profile" ? "/api/uploads/image?purpose=profile" : "/api/uploads/image", {
       method: "POST",
       body: formData,
     });

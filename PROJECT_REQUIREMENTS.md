@@ -29,7 +29,7 @@ working checklist, not a marketing document.
 | `[ ]` | Not started |
 | `[!]` | Deviation or decision needed (current implementation does not match the requirement) |
 
-**Last status review** — 2026-12-22, after FS11 Admin Dashboard.
+**Last status review** — 2026-12-22, after FS12 Profile Management and Registration Enhancement.
 Statuses must be re-verified before being changed.
 
 ---
@@ -92,7 +92,7 @@ These are hard requirements. Missing any of them can cost all marks.
 - `[x]` Model file: `krishi-haat-server/src/modules/users/user.model.js` (collection `user`, `versionKey: false`, `autoIndex: false`)
 - `[x]` Backend user-management APIs: `GET /admin/users` (FS03.2, 58/58 checks) — admin-only; all users sorted newest `createdAt`; optional `?role=user|operator|admin` (`400` for invalid filters); safe fields only; legacy missing role → `user` and missing `isVerified` → `false` including role filtering; returns `[]` when none match. `PATCH /admin/users/:id/verify` and `PATCH /admin/users/:id/unverify` (FS03.3, 55/55 checks) — admin-only via one shared helper; operator accounts only (`400` invalid id, `404` missing/non-operator); updates only `isVerified`; repeated calls idempotent; safe 10-field response (`{ message, operator }`). Legacy `GET /admin/operators/pending` and `PATCH /admin/operators/:id/verify` endpoints (and their controller/service code) removed in FS03.7 after the old admin-overview UI was deleted and no consumers remained. Manage Users page UI table/states done in FS03.4 (51/51 checks), role filter UI added in FS03.5 (16/16 checks), and Verify/Unverify actions wired through one reusable HeroUI confirmation modal in FS03.6 (16/16 checks: loading, duplicate-submit guard, toasts, table refresh preserving the selected role filter, modal stays open on failure); FS03.7 final review completed. BetterAuth hooks block client-side role/isVerified changes; `user` documents hold no password hashes
 - `[!]` No profile-update endpoint yet (needed by `/dashboard/profile`)
-- `[!]` No user profile image-upload flow yet. The shared ImgBB route `POST /api/uploads/image` serves admins and verified operators.
+- `[x]` Signed-in accounts can upload their own profile images through the shared ImgBB route with `purpose=profile`. Crop and batch uploads keep their existing permissions.
 
 ## 3.2 `crops` — `[x]` model + CRUD APIs complete (FS02.3)
 
@@ -328,7 +328,7 @@ Required final fields:
 | Manage Users | `/dashboard/admin/users` | Admin | `[x]` page + real `GET /admin/users` table with loading/error/empty states (FS03.4, 51/51 checks): photo/initials avatar, name, email, role chip, district, joined date, operator farm/phone and verification chip; role filter HeroUI Select (FS03.5, 16/16 checks): All Roles/User/Operator/Admin, default All Roles, fetches `/admin/users` or `/admin/users?role=...`; Verify/Unverify actions through one reusable HeroUI confirmation modal (FS03.6, 16/16 checks): `PATCH /admin/users/:id/verify` / `/unverify`, loading + duplicate-submit guard, success/danger toasts, table refresh preserving the selected filter, modal stays open on failure; FS03.7 final review complete (old overview UI + legacy endpoints removed, this page/API unchanged) |
 | All Batches | `/dashboard/admin/batches` | Admin | `[ ]` |
 | Transactions | `/dashboard/admin/transactions` | Admin | `[ ]` |
-| Profile | `/dashboard/profile` | All logged-in | `[ ]` |
+| Profile | `/dashboard/profile` | All logged-in | `[x]` |
 | Not Found | any unknown route | Public | `[!]` no `not-found.tsx` yet |
 
 - `[x]` Public pages use the main layout (Navbar + page + Footer)
@@ -348,6 +348,8 @@ Required final fields:
 - `[!]` Additional fields live under `user.additionalFields` (required by BetterAuth — already correct)
 
 ## 8.2 Register page (`/register`)
+
+- `[x]` User and Operator registration accepts an optional profile photo with preview and removal. Upload runs after authenticated signup. If upload fails, the account remains usable and My Profile is available to retry.
 
 - `[x]` Fields: Full Name, Email, Password, Phone, District (64-district dropdown), Account Type (User / Operator)
 - `[x]` Operator also requires Farm / Group Name
@@ -530,10 +532,10 @@ Required final fields:
 
 # 15. Shared Profile (`/dashboard/profile`)
 
-- `[ ]` Route for all logged-in roles
-- `[ ]` Update Name, Photo, Phone, District, Address (+ Farm Name for operators)
-- `[ ]` Email and role read-only
-- `[ ]` New name and photo appear in the navbar and dashboard top bar without logging out
+- `[x]` My Profile is available to users, operators, and admins.
+- `[x]` BetterAuth saves name, photo, phone, district, address, and operator farm name for the authenticated account.
+- `[x]` Email, role, and verification status are read-only and protected by BetterAuth.
+- `[x]` JWT and server data refresh after saving so Navbar and Dashboard update without another login. The shared HeroUI avatar falls back from photo to initials to an icon. Existing Google photos are preserved unless replaced.
 
 ---
 

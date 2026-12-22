@@ -13,7 +13,8 @@ export async function POST(request: Request) {
     return jsonError("Please log in to continue.", 401);
   }
 
-  if (user.role !== "admin" && !(user.role === "operator" && user.isVerified)) {
+  const profileUpload = new URL(request.url).searchParams.get("purpose") === "profile";
+  if (!profileUpload && user.role !== "admin" && !(user.role === "operator" && user.isVerified)) {
     return jsonError("Only admins and verified operators can upload images.", 403);
   }
 

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Avatar, Popover, toast } from "@heroui/react";
+import { Popover, toast } from "@heroui/react";
 import {
   FiArrowLeft,
   FiChevronDown,
@@ -13,6 +13,7 @@ import {
 } from "react-icons/fi";
 import type { DashboardRole } from "@/components/dashboard/DashboardSidebar";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import ProfileAvatar from "@/components/profile-avatar";
 import { authClient } from "@/lib/auth-client";
 import { clearJwtTokenCookie } from "@/lib/jwt-cookie";
 
@@ -34,49 +35,6 @@ const roleLabel: Record<DashboardRole, string> = {
   admin: "Admin",
 };
 
-function getInitials(name?: string | null) {
-  const parts = name?.trim().split(/\s+/).filter(Boolean) ?? [];
-
-  if (parts.length === 0) return "";
-
-  return parts
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("");
-}
-
-function TopbarAvatar({
-  image,
-  name,
-  initials,
-  size,
-}: {
-  image: string | null;
-  name: string;
-  initials: string;
-  size: "sm" | "md";
-}) {
-  return (
-    <Avatar
-      size={size}
-      className={`shrink-0 rounded-full bg-green-700 ${
-        size === "sm" ? "size-9" : "size-10"
-      }`}
-    >
-      {image ? (
-        <Avatar.Image src={image} alt={name} className="object-cover" />
-      ) : null}
-      <Avatar.Fallback
-        className={`rounded-full bg-green-700 font-bold text-white ${
-          size === "sm" ? "text-xs" : "text-sm"
-        }`}
-      >
-        {initials || <FiUser className="size-4" aria-hidden />}
-      </Avatar.Fallback>
-    </Avatar>
-  );
-}
-
 export default function DashboardTopbar({
   name,
   image,
@@ -87,8 +45,6 @@ export default function DashboardTopbar({
   const [loggingOut, setLoggingOut] = useState(false);
 
   const displayName = name?.trim() || "KrishiHaat user";
-  const avatarImage = image?.trim() || null;
-  const initials = getInitials(name);
 
   async function handleLogout() {
     if (loggingOut) return;
@@ -142,12 +98,7 @@ export default function DashboardTopbar({
               aria-label="Open profile menu"
               className="flex w-full max-w-[12rem] min-w-0 items-center gap-2 rounded-full border border-green-900/10 bg-white py-1 pr-2 pl-1 text-left shadow-sm transition hover:border-green-300 hover:bg-green-50 sm:max-w-xs sm:gap-2.5 sm:pr-3"
             >
-              <TopbarAvatar
-                image={avatarImage}
-                name={displayName}
-                initials={initials}
-                size="sm"
-              />
+              <ProfileAvatar image={image} name={name} size="sm" />
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold text-green-950">
                   {displayName}
@@ -172,12 +123,7 @@ export default function DashboardTopbar({
           >
             <div className="border-b border-green-900/10 px-4 py-3">
               <div className="flex min-w-0 items-center gap-3">
-                <TopbarAvatar
-                  image={avatarImage}
-                  name={displayName}
-                  initials={initials}
-                  size="md"
-                />
+                <ProfileAvatar image={image} name={name} size="md" />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-semibold text-green-950">
                     {displayName}
@@ -190,15 +136,9 @@ export default function DashboardTopbar({
             </div>
 
             <div className="p-1.5">
-              <button
-                type="button"
-                disabled
-                title="Profile page is coming soon"
-                className="flex w-full cursor-not-allowed items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-green-950/40"
-              >
-                <FiUser className="size-4 shrink-0" aria-hidden />
-                My Profile
-              </button>
+              <Link href="/dashboard/profile" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-green-950 hover:bg-green-50">
+                <FiUser className="size-4 shrink-0" aria-hidden /> My Profile
+              </Link>
 
               <Link
                 href="/"

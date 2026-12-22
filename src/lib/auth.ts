@@ -2,6 +2,7 @@ import { betterAuth, APIError } from "better-auth";
 import { jwt } from "better-auth/plugins";
 import { MongoClient } from "mongodb";
 import { mongodbAdapter } from "@better-auth/mongo-adapter";
+import { isDistrict } from "@/lib/districts";
 
 const mongoUrl =
   process.env.MONGODB_URL ||
@@ -138,7 +139,7 @@ export const auth = betterAuth({
         },
       },
       update: {
-        before: async (user) => {
+        before: async (user, context) => {
           // Never let a client change their own role or verification status.
           // BetterAuth merges returned data with the original update, so we
           // must reject the request instead of deleting keys.
@@ -148,6 +149,36 @@ export const auth = betterAuth({
             throw new APIError("BAD_REQUEST", {
               message: "You cannot change your role or verification status.",
             });
+          }
+
+          if (context?.path === "/update-user") {
+            function reject(message: string): never {
+              throw new APIError("BAD_REQUEST", { message });
+            }
+            if (data.name !== undefined && (typeof data.name !== "string" || !data.name.trim())) {
+              reject("Name is required.");
+            }
+            if (data.district !== undefined && (typeof data.district !== "string" || (data.district && !isDistrict(data.district)))) {
+              reject("Choose a valid district.");
+            }
+            if (data.phone !== undefined && (typeof data.phone !== "string" || (data.phone && !/^(?:\+?88)?01[3-9]\d{8}$/.test(data.phone.replace(/[ -]/g, ""))))) {
+              reject("Enter a valid Bangladeshi mobile number.");
+            }
+            if (data.address !== undefined && typeof data.address !== "string") {
+              reject("Enter a valid address.");
+            }
+            if (data.farmName !== undefined) {
+              const sessionUser = context.context.session?.user as { role?: string } | undefined;
+              if (sessionUser?.role !== "operator" || typeof data.farmName !== "string" || !data.farmName.trim()) {
+                reject("Only operators can set a non-empty farm name.");
+              }
+            }
+            if (data.image !== undefined && data.image !== null) {
+              const url = typeof data.image === "string" ? URL.parse(data.image) : null;
+              if (!url || url.protocol !== "https:" || url.username || url.password) {
+                reject("Choose a valid HTTPS profile image.");
+              }
+            }
           }
 
           return { data: user };

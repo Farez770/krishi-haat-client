@@ -76,7 +76,7 @@ const roleNavItems: Record<DashboardRole, NavItem[]> = {
 };
 
 const accountNavItems: NavItem[] = [
-  { label: "My Profile", icon: FiUser },
+  { label: "My Profile", href: "/dashboard/profile", icon: FiUser },
   { label: "Back to Home", href: "/", icon: FiArrowLeft },
 ];
 
