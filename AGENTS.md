@@ -1679,3 +1679,9 @@ These instructions apply to the KrishiHaat project only, until the project is co
 ### AI Assistant navbar badge
 
 - Added the same decorative AI pill to the desktop and mobile navbar links while retaining their existing labels and active states.
+
+### OPT02 — Public language toggle
+
+- Added one shared context and Bangla dictionary for the main public UI. English is the server and hydration default. The browser preference is read per consumer so streamed content hydrates correctly.
+- Browser checks covered language switching, refresh persistence, mobile layout, live search, sort and pagination, unchanged batch text, and the AI and preorder login return links.
+- An authenticated buyer smoke test checked the translated preorder form, existing profile values, Bengali AI suggestions and the English dashboard. Targeted ESLint, the production build with TypeScript and the whitespace check passed.

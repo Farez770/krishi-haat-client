@@ -1,5 +1,6 @@
 "use client";
 
+import { T } from "@/components/public-language";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useReducedMotion } from "framer-motion";
@@ -184,15 +185,16 @@ export default function HarvestBatchesView() {
             <Alert status="danger">
               <Alert.Indicator />
               <Alert.Content>
-                <Alert.Title>{error}</Alert.Title>
+                <Alert.Title><T>{error}</T></Alert.Title>
               </Alert.Content>
             </Alert>
             <Button type="button" variant="outline" onPress={() => setRetry((current) => current + 1)}>
-              <FiRefreshCw aria-hidden /> Try again
+              <FiRefreshCw aria-hidden /> <T>{"Try again"}</T>
             </Button>
           </div>
         ) : !result ? (
-          <div role="status" aria-label="Loading harvest batches">
+          <div role="status">
+            <span className="sr-only"><T>{"Loading harvest batches"}</T></span>
             <BatchGridSkeleton />
           </div>
         ) : result.batches.length === 0 ? (

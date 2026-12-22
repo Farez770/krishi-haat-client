@@ -160,6 +160,9 @@
   html {
     @apply font-sans;
   }
+  html[lang="bn"] {
+    font-family: var(--font-bangla), var(--font-geist-sans), sans-serif;
+  }
 }
 
 :where(button, a[href], summary, select, [role="button"], [role="menuitem"], [role="option"], input:is([type="button"], [type="submit"], [type="reset"], [type="file"], [type="checkbox"], [type="radio"]), label:has(:is([type="checkbox"], [type="radio"]))) {

@@ -1,5 +1,6 @@
 "use client";
 
+import { T, usePublicLanguage } from "@/components/public-language";
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
@@ -34,6 +35,7 @@ export default function PreorderForm({
   batch: PublicHarvestBatch;
   buyer: Pick<AppUser, "name" | "email" | "phone" | "district" | "address">;
 }) {
+  const { t } = usePublicLanguage();
   const [open, setOpen] = useState(false);
   const [order, setOrder] = useState<SavedOrder | null>(null);
   const [phone, setPhone] = useState(buyer.phone ?? "");
@@ -45,14 +47,14 @@ export default function PreorderForm({
   const submitting = useRef(false);
   const quantityKg = Number(quantity);
   const quantityError = !Number.isSafeInteger(quantityKg) || quantityKg < 1
-    ? "Enter a positive whole number of kilograms."
+    ? t("Enter a positive whole number of kilograms.")
     : quantityKg < batch.minOrderKg
-      ? `The minimum order is ${batch.minOrderKg} kg.`
-      : quantityKg > batch.availableKg ? "The quantity exceeds available stock." : "";
+      ? t("The minimum order is {quantity} kg.", { quantity: batch.minOrderKg })
+      : quantityKg > batch.availableKg ? t("The quantity exceeds available stock.") : "";
   const phoneError = !/^(?:\+?88)?01[3-9]\d{8}$/.test(phone.trim().replace(/[ -]/g, ""))
-    ? "Enter a valid Bangladeshi mobile number." : "";
-  const districtError = isDistrict(district) ? "" : "Choose a delivery district.";
-  const addressError = address.trim() ? "" : "Enter a delivery address.";
+    ? t("Enter a valid Bangladeshi mobile number.") : "";
+  const districtError = isDistrict(district) ? "" : t("Choose a delivery district.");
+  const addressError = address.trim() ? "" : t("Enter a delivery address.");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -72,15 +74,15 @@ export default function PreorderForm({
           deliveryAddress: address.trim(),
         }),
       });
-      toast.success("Pre-order created successfully.");
+      toast.success(t("Pre-order created successfully."));
       try {
         await openCheckout(order._id);
       } catch (error) {
-        toast.danger(error instanceof Error ? error.message : "Could not open Stripe Checkout. Use Pay Now to try again.");
+        toast.danger(t(error instanceof Error ? error.message : "Could not open Stripe Checkout. Use Pay Now to try again."));
       }
       setOrder(order);
     } catch (error) {
-      toast.danger(error instanceof Error && error.message ? error.message : "Could not create your pre-order.");
+      toast.danger(t(error instanceof Error && error.message ? error.message : "Could not create your pre-order."));
     } finally {
       submitting.current = false;
       setSaving(false);
@@ -90,15 +92,15 @@ export default function PreorderForm({
   if (order) {
     return (
       <section aria-live="polite" className="space-y-4 rounded-2xl border border-green-200 bg-green-50 p-4">
-        <h2 className="text-xl font-semibold text-green-950">Pre-order created</h2>
-        <p className="break-words text-sm text-green-950">{order.batchTitle} · {order.quantityKg} kg</p>
-        <p className="break-all text-sm text-gray-700">Order reference {order.tranId}</p>
+        <h2 className="text-xl font-semibold text-green-950"><T>{"Pre-order created"}</T></h2>
+        <p className="break-words text-sm text-green-950">{order.batchTitle} · {order.quantityKg} <T>{"kg"}</T></p>
+        <p className="break-all text-sm text-gray-700">{t("Order reference {reference}", { reference: order.tranId })}</p>
         <div className="flex flex-wrap gap-2">
-          <Chip variant="soft" className="capitalize">{order.status}</Chip>
-          <Chip color="warning" variant="soft">Payment {order.paymentStatus}</Chip>
+          <Chip variant="soft" className="capitalize">{t(order.status)}</Chip>
+          <Chip color="warning" variant="soft">{t("Payment {status}", { status: t(order.paymentStatus) })}</Chip>
         </div>
         <PriceSummary subtotal={order.quantityKg * order.pricePerKg} delivery={order.deliveryCharge} total={order.totalAmount} />
-        <PayNowButton orderId={order._id} />
+        <PayNowButton orderId={order._id} localized />
       </section>
     );
   }
@@ -106,7 +108,7 @@ export default function PreorderForm({
   if (!open) {
     return (
       <Button type="button" onPress={() => setOpen(true)} className="min-h-11 bg-green-700 text-white">
-        <FiShoppingBag aria-hidden /> Pre-order Now
+        <FiShoppingBag aria-hidden /> <T>{"Pre-order Now"}</T>
       </Button>
     );
   }
@@ -115,34 +117,34 @@ export default function PreorderForm({
 
   return (
     <section className="space-y-4 rounded-2xl border border-green-200 p-4">
-      <h2 className="text-xl font-semibold text-green-950">Pre-order harvest</h2>
+      <h2 className="text-xl font-semibold text-green-950"><T>{"Pre-order harvest"}</T></h2>
       <Form onSubmit={submit} validationBehavior="aria" className="grid gap-4 sm:grid-cols-2">
         <TextField isReadOnly value={buyer.name ?? ""}>
-          <Label>Buyer name</Label><Input />
+          <Label><T>{"Buyer name"}</T></Label><Input />
         </TextField>
         <TextField isReadOnly value={buyer.email ?? ""}>
-          <Label>Buyer email</Label><Input />
+          <Label><T>{"Buyer email"}</T></Label><Input />
         </TextField>
         <TextField name="buyerPhone" isRequired isDisabled={saving} value={phone} onChange={setPhone} isInvalid={attempted && Boolean(phoneError)}>
-          <Label>Buyer phone</Label><Input type="tel" autoComplete="tel" />
+          <Label><T>{"Buyer phone"}</T></Label><Input type="tel" autoComplete="tel" />
           <FieldError>{phoneError}</FieldError>
         </TextField>
-        <Select name="deliveryDistrict" isRequired isDisabled={saving} value={district || null} onChange={(key) => setDistrict(key ? String(key) : "")} isInvalid={attempted && Boolean(districtError)} placeholder="Select a district">
-          <Label>Delivery district</Label>
+        <Select name="deliveryDistrict" isRequired isDisabled={saving} value={district || null} onChange={(key) => setDistrict(key ? String(key) : "")} isInvalid={attempted && Boolean(districtError)} placeholder={t("Select a district")}>
+          <Label><T>{"Delivery district"}</T></Label>
           <Select.Trigger><Select.Value /><Select.Indicator /></Select.Trigger>
           <Select.Popover>
             <ListBox>
-              {DISTRICTS.map((item) => <ListBox.Item key={item} id={item}>{item}<ListBox.ItemIndicator /></ListBox.Item>)}
+              {DISTRICTS.map((item) => <ListBox.Item key={item} id={item} textValue={t(item)}>{t(item)}<ListBox.ItemIndicator /></ListBox.Item>)}
             </ListBox>
           </Select.Popover>
           <FieldError>{districtError}</FieldError>
         </Select>
         <TextField name="deliveryAddress" isRequired isDisabled={saving} value={address} onChange={setAddress} isInvalid={attempted && Boolean(addressError)} className="sm:col-span-2">
-          <Label>Delivery address</Label><TextArea rows={2} autoComplete="street-address" />
+          <Label><T>{"Delivery address"}</T></Label><TextArea rows={2} autoComplete="street-address" />
           <FieldError>{addressError}</FieldError>
         </TextField>
         <TextField name="quantityKg" isRequired isDisabled={saving} isInvalid={Boolean(quantityError)} className="sm:col-span-2">
-          <Label>Quantity (kg)</Label>
+          <Label><T>{"Quantity (kg)"}</T></Label>
           <Input type="number" inputMode="numeric" min={Math.ceil(batch.minOrderKg)} max={Math.floor(batch.availableKg)} step={1} value={quantity} onChange={(event) => setQuantity(event.target.value)} />
           <FieldError>{quantityError}</FieldError>
         </TextField>
@@ -150,7 +152,7 @@ export default function PreorderForm({
           <PriceSummary subtotal={subtotal} delivery={batch.deliveryCharge} total={subtotal === null ? null : subtotal + batch.deliveryCharge} />
         </div>
         <Button type="submit" isDisabled={saving} aria-busy={saving} className="bg-green-700 text-white sm:col-span-2">
-          {saving ? <><Spinner size="sm" color="current" aria-hidden /> Placing order...</> : "Place pre-order"}
+          {saving ? <><Spinner size="sm" color="current" aria-hidden /> {t("Placing order...")}</> : t("Place pre-order")}
         </Button>
       </Form>
     </section>
@@ -160,9 +162,9 @@ export default function PreorderForm({
 function PriceSummary({ subtotal, delivery, total }: { subtotal: number | null; delivery: number; total: number | null }) {
   return (
     <dl aria-live="polite" className="space-y-2 rounded-xl bg-green-50 p-3 text-sm">
-      <div className="flex justify-between gap-3"><dt>Subtotal</dt><dd>{subtotal === null ? "—" : money.format(subtotal)}</dd></div>
-      <div className="flex justify-between gap-3"><dt>Delivery charge</dt><dd>{money.format(delivery)}</dd></div>
-      <div className="flex justify-between gap-3 border-t border-green-200 pt-2 font-semibold"><dt>Total (BDT)</dt><dd>{total === null ? "—" : money.format(total)}</dd></div>
+      <div className="flex justify-between gap-3"><dt><T>{"Subtotal"}</T></dt><dd>{subtotal === null ? "—" : money.format(subtotal)}</dd></div>
+      <div className="flex justify-between gap-3"><dt><T>{"Delivery charge"}</T></dt><dd>{money.format(delivery)}</dd></div>
+      <div className="flex justify-between gap-3 border-t border-green-200 pt-2 font-semibold"><dt><T>{"Total (BDT)"}</T></dt><dd>{total === null ? "—" : money.format(total)}</dd></div>
     </dl>
   );
 }

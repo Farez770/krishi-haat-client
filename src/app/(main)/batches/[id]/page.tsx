@@ -1,3 +1,4 @@
+import { HarvestDate, T } from "@/components/public-language";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -15,11 +16,6 @@ export const metadata: Metadata = {
   title: "Batch Details | KrishiHaat",
   description: "View a harvest batch, its available stock, and the farm behind it.",
 };
-
-const dateFormat = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "long",
-  timeZone: "UTC",
-});
 
 const numberFormat = new Intl.NumberFormat("en-BD", { maximumFractionDigits: 3 });
 
@@ -43,12 +39,12 @@ export default async function BatchDetailsPage({ params }: { params: Promise<{ i
         <Alert status="danger">
           <Alert.Indicator />
           <Alert.Content>
-            <Alert.Title>Could not load this harvest batch</Alert.Title>
-            <Alert.Description>Please try again later.</Alert.Description>
+            <Alert.Title><T>{"Could not load this harvest batch"}</T></Alert.Title>
+            <Alert.Description><T>{"Please try again later."}</T></Alert.Description>
           </Alert.Content>
         </Alert>
         <Link href={backLink} className={actionClass}>
-          <FiArrowLeft aria-hidden /> Back to Harvest Batches
+          <FiArrowLeft aria-hidden /> <T>{"Back to Harvest Batches"}</T>
         </Link>
       </section>
     );
@@ -76,16 +72,16 @@ export default async function BatchDetailsPage({ params }: { params: Promise<{ i
   }
 
   const details = [
-    { label: "Harvest date", value: dateFormat.format(harvestDate) },
+    { label: "Harvest date", value: <HarvestDate value={batch.harvestDate} /> },
     { label: "Price per kg", value: `৳${numberFormat.format(batch.pricePerKg)}` },
-    { label: "Minimum order", value: `${numberFormat.format(batch.minOrderKg)} kg` },
+    { label: "Minimum order", value: <>{numberFormat.format(batch.minOrderKg)} <T>{"kg"}</T></> },
     { label: "Delivery charge", value: `৳${numberFormat.format(batch.deliveryCharge)}` },
   ];
 
   return (
     <section className="mx-auto max-w-7xl space-y-6 px-4 py-10 sm:px-6 lg:px-8 lg:py-14">
       <Link href={backLink} className="inline-flex items-center gap-2 text-sm font-semibold text-green-800 hover:text-green-950">
-        <FiArrowLeft aria-hidden /> Back to Harvest Batches
+        <FiArrowLeft aria-hidden /> <T>{"Back to Harvest Batches"}</T>
       </Link>
 
       <article className="grid overflow-hidden rounded-3xl border border-green-100 bg-white shadow-sm lg:grid-cols-2">
@@ -103,7 +99,7 @@ export default async function BatchDetailsPage({ params }: { params: Promise<{ i
               <Chip color="success" variant="soft">{batch.cropName}</Chip>
               <Chip variant="soft">{batch.category}</Chip>
               <Chip color={soldOut ? "danger" : "success"} variant="soft" className="capitalize">
-                {soldOut ? "Sold Out" : batch.status}
+                <T>{soldOut ? "Sold Out" : batch.status}</T>
               </Chip>
             </div>
             <h1 className="break-words text-3xl font-bold tracking-tight text-green-950 sm:text-4xl">
@@ -120,18 +116,18 @@ export default async function BatchDetailsPage({ params }: { params: Promise<{ i
           <dl className="grid grid-cols-2 gap-4 rounded-2xl bg-green-50 p-4">
             {details.map(({ label, value }) => (
               <div key={label}>
-                <dt className="text-sm text-gray-600">{label}</dt>
+                <dt className="text-sm text-gray-600"><T>{label}</T></dt>
                 <dd className="font-semibold text-green-950">{value}</dd>
               </div>
             ))}
           </dl>
 
           <div className="space-y-2">
-            <p className="font-semibold text-green-950">
-              {numberFormat.format(batch.availableKg)} of {numberFormat.format(batch.totalKg)} kg available
+            <p id="available-harvest-stock" className="font-semibold text-green-950">
+              <T values={{ available: numberFormat.format(batch.availableKg), total: numberFormat.format(batch.totalKg) }}>{"{available} of {total} kg available"}</T>
             </p>
             <progress
-              aria-label="Available harvest stock"
+              aria-labelledby="available-harvest-stock"
               value={batch.availableKg}
               max={batch.totalKg}
               className="block h-2 w-full overflow-hidden rounded-full accent-green-700"
@@ -139,7 +135,7 @@ export default async function BatchDetailsPage({ params }: { params: Promise<{ i
           </div>
 
           <div className="rounded-2xl border border-green-100 p-4">
-            <h2 className="font-semibold text-green-950">Farm and operator</h2>
+            <h2 className="font-semibold text-green-950"><T>{"Farm and operator"}</T></h2>
             <p className="mt-1 text-sm text-gray-700">{batch.farmName}</p>
             <p className="text-sm text-gray-700">{batch.operatorName} · {batch.district}</p>
           </div>
@@ -150,7 +146,7 @@ export default async function BatchDetailsPage({ params }: { params: Promise<{ i
                 href={{ pathname: "/login", query: { redirect: `/batches/${batch._id}` } }}
                 className={actionClass}
               >
-                <FiShoppingBag aria-hidden /> Pre-order Now
+                <FiShoppingBag aria-hidden /> <T>{"Pre-order Now"}</T>
               </Link>
             ) : !preorderMessage && user ? (
               <PreorderForm
@@ -167,10 +163,10 @@ export default async function BatchDetailsPage({ params }: { params: Promise<{ i
             ) : (
               <>
                 <Button type="button" isDisabled aria-describedby="preorder-message" className="min-h-11">
-                  <FiShoppingBag aria-hidden /> Pre-order Now
+                  <FiShoppingBag aria-hidden /> <T>{"Pre-order Now"}</T>
                 </Button>
                 <p id="preorder-message" className="mt-2 text-sm text-gray-600">
-                  {preorderMessage}
+                  <T>{preorderMessage}</T>
                 </p>
               </>
             )}

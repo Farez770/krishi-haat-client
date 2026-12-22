@@ -1,5 +1,6 @@
 "use client";
 
+import { T } from "@/components/public-language";
 import { motion, useReducedMotion } from "framer-motion";
 import { FaSeedling } from "react-icons/fa6";
 
@@ -24,16 +25,15 @@ export default function BatchesHeader() {
         className="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 lg:py-14"
       >
         <span className="inline-flex items-center gap-2 rounded-full border border-green-200 bg-green-100 px-3 py-1 text-xs font-semibold text-green-800 md:text-sm">
-          <FaSeedling className="size-4" aria-hidden /> Fresh From the Farm
+          <FaSeedling className="size-4" aria-hidden /> <T>{"Fresh From the Farm"}</T>
         </span>
 
         <h1 className="mt-4 text-4xl font-bold leading-tight tracking-tight text-gray-900 sm:text-5xl md:text-6xl">
-          Explore <span className="text-green-700">Harvest Batches</span>
+          <T>{"Explore"}</T> <span className="text-green-700"><T>{"Harvest Batches"}</T></span>
         </h1>
 
         <p className="mt-4 max-w-2xl text-base leading-relaxed text-gray-700 md:text-lg">
-          Discover fresh seasonal produce directly from verified farmers across
-          Bangladesh.
+          <T>{"Discover fresh seasonal produce directly from verified farmers across Bangladesh."}</T>
         </p>
       </motion.div>
     </section>

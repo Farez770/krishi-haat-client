@@ -1,10 +1,11 @@
+import { T } from "@/components/public-language";
 import BatchGridSkeleton from "@/components/batches/batch-card-skeleton";
 
 // Skeleton for the filters and the batch grid.
 // Shared by /batches/loading.tsx and the Suspense fallback in /batches/page.tsx.
 export default function BatchListSkeleton() {
   return (
-    <div role="status" aria-live="polite" aria-label="Loading harvest batches">
+    <div role="status" aria-live="polite">
       <div className="rounded-3xl border border-green-100 bg-white p-4 shadow-sm sm:p-5 md:p-6">
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <div className="md:col-span-2 xl:col-span-1">
@@ -35,7 +36,7 @@ export default function BatchListSkeleton() {
         <BatchGridSkeleton />
       </div>
 
-      <span className="sr-only">Loading harvest batches...</span>
+      <span className="sr-only"><T>{"Loading harvest batches..."}</T></span>
     </div>
   );
 }

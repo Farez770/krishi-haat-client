@@ -1,5 +1,6 @@
 "use client";
 
+import { T } from "@/components/public-language";
 import { FiInbox, FiRotateCcw } from "react-icons/fi";
 
 export default function BatchEmptyState({
@@ -14,10 +15,10 @@ export default function BatchEmptyState({
       </span>
 
       <h2 className="mt-5 text-2xl font-bold tracking-tight text-gray-900">
-        No harvest batches found
+        <T>{"No harvest batches found"}</T>
       </h2>
       <p className="mx-auto mt-2 max-w-md text-sm leading-7 text-gray-700 md:text-base">
-        Try changing your search or filters to discover more harvests.
+        <T>{"Try changing your search or filters to discover more harvests."}</T>
       </p>
 
       <button
@@ -25,7 +26,7 @@ export default function BatchEmptyState({
         onClick={onClearFilters}
         className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl border border-black/10 bg-green-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700/40 focus-visible:ring-offset-2 md:text-base"
       >
-        <FiRotateCcw className="size-4" aria-hidden /> Clear Filters
+        <FiRotateCcw className="size-4" aria-hidden /> <T>{"Clear Filters"}</T>
       </button>
     </div>
   );

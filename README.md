@@ -8,6 +8,7 @@ KrishiHaat is a farm-to-home harvest pre-order platform. It connects verified Ba
 - Register as a buyer or operator, update your profile, and use a role-based dashboard.
 - Pre-order by kilogram and pay in BDT through Stripe sandbox Checkout. Verified payments update stock atomically.
 - Download a PDF invoice from **Dashboard → My Orders** after an order is paid. The invoice uses the quantities and BDT amounts saved with the order.
+- Switch between English and বাংলা from the public navbar. The setting is saved in the browser and applies to Home, Harvest Batches, Batch Details, About, and the AI Assistant interface.
 - Manage batches, crops, operator verification, orders, and payment records from the appropriate dashboards.
 - Ask the Gemini-powered AI Assistant about crops, ordering, or available batches by district, quantity, and budget. Batch prices and stock come from MongoDB. Sign in as a buyer to chat.
 

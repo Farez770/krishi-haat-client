@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Leaf, Menu, X } from "lucide-react";
 import AuthBtn from "@/components/authbtn";
+import { LanguageToggle, usePublicLanguage } from "@/components/public-language";
 
 const links = [
   { href: "/", label: "Home" },
@@ -21,6 +22,7 @@ const aiBadge = (
 
 export default function Navbar() {
   const pathname = usePathname();
+  const { t } = usePublicLanguage();
   const [open, setOpen] = useState(false);
 
   const isActive = (href: string) =>
@@ -36,7 +38,7 @@ export default function Navbar() {
           KrishiHaat
         </Link>
 
-        <div className="hidden items-center gap-1 md:flex">
+        <div className="hidden items-center gap-1 lg:flex">
           {links.map((link) => (
             <Link
               key={link.href}
@@ -47,28 +49,30 @@ export default function Navbar() {
                   : "text-muted-foreground hover:bg-muted-surface hover:text-foreground"
               }`}
             >
-              {link.label}
+              {t(link.label)}
               {link.href === "/ai-assistant" && aiBadge}
             </Link>
           ))}
         </div>
 
-        <div className="hidden md:block">
+        <div className="hidden items-center gap-2 lg:flex">
+          <LanguageToggle />
           <AuthBtn />
         </div>
 
         <button
           type="button"
-          aria-label="Toggle menu"
+          aria-label={t("Toggle menu")}
+          aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
-          className="grid size-10 place-items-center rounded-lg border border-border md:hidden"
+          className="grid size-10 place-items-center rounded-lg border border-border lg:hidden"
         >
           {open ? <X className="size-5" /> : <Menu className="size-5" />}
         </button>
       </nav>
 
       {open ? (
-        <div className="border-t border-border bg-background px-4 py-3 md:hidden">
+        <div className="border-t border-border bg-background px-4 py-3 lg:hidden">
           <div className="flex flex-col gap-1">
             {links.map((link) => (
               <Link
@@ -81,13 +85,14 @@ export default function Navbar() {
                     : "hover:bg-muted-surface"
                 }`}
               >
-                {link.label}
+                {t(link.label)}
                 {link.href === "/ai-assistant" && aiBadge}
               </Link>
             ))}
           </div>
-          <div className="mt-3 border-t border-border pt-3">
+          <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
             <AuthBtn />
+            <LanguageToggle />
           </div>
         </div>
       ) : null}

@@ -1,6 +1,6 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
+import { T, LocalizedImage } from "@/components/public-language";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
@@ -13,7 +13,6 @@ import {
   Truck,
   Wallet,
 } from "lucide-react";
-import Image from "next/image";
 
 export default function Hero() {
   return (
@@ -35,18 +34,16 @@ export default function Hero() {
           transition={{ duration: 0.6 }}
         >
           <span className="inline-flex items-center gap-2 rounded-full border border-green-200 bg-green-100 px-3 py-1 text-xs font-semibold text-green-800 md:text-sm">
-            <Sprout className="size-4" /> Harvest pre-order, made simple
+            <Sprout className="size-4" /> <T>{"Harvest pre-order, made simple"}</T>
           </span>
 
           <h1 className="mt-5 text-4xl font-bold leading-tight tracking-tight text-gray-900 sm:text-5xl md:text-6xl">
-            Pre-order This Season&apos;s Harvest,{" "}
-            <span className="text-green-700">Straight From the Farmer</span>
+            <T>{"Pre-order This Season's Harvest,"}</T>{" "}
+            <span className="text-green-700"><T>{"Straight From the Farmer"}</T></span>
           </h1>
 
           <p className="mt-5 max-w-xl text-base leading-relaxed text-gray-700 md:max-w-2xl md:text-lg ">
-            Skip the middlemen. Choose a verified farm batch, pre-order the kg
-            you need, and get fresh, traceable produce delivered after harvest
-            at a fair price.
+            <T>{"Skip the middlemen. Choose a verified farm batch, pre-order the kg you need, and get fresh, traceable produce delivered after harvest at a fair price."}</T>
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -54,26 +51,26 @@ export default function Hero() {
               href="/batches"
               className="inline-flex items-center justify-center gap-2 min-h-11 rounded-xl border border-black/10 bg-green-800 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-green-900 md:text-base"
             >
-              <Leaf className="size-4" /> Browse Harvests{" "}
+              <Leaf className="size-4" /> <T>{"Browse Harvests"}</T>{" "}
               <ArrowRight className="size-4" />
             </Link>
             <Link
               href="/register"
               className="inline-flex items-center justify-center min-h-11 rounded-xl border border-green-700 bg-white px-5 py-2 text-sm font-semibold text-green-800 transition hover:bg-green-50 md:text-base"
             >
-              Sell Your Harvest
+              <T>{"Sell Your Harvest"}</T>
             </Link>
           </div>
 
           <div className="mt-8 grid max-w-lg gap-3 border-t border-green-100 pt-6 text-sm text-gray-700 sm:grid-cols-3">
             <span className="flex items-center gap-2">
-              <ShieldCheck className="size-4 text-green-700" /> Verified farms
+              <ShieldCheck className="size-4 text-green-700" /> <T>{"Verified farms"}</T>
             </span>
             <span className="flex items-center gap-2">
-              <Wallet className="size-4 text-green-700" /> Fair farm price
+              <Wallet className="size-4 text-green-700" /> <T>{"Fair farm price"}</T>
             </span>
             <span className="flex items-center gap-2">
-              <Truck className="size-4 text-green-700" /> Fresh delivery
+              <Truck className="size-4 text-green-700" /> <T>{"Fresh delivery"}</T>
             </span>
           </div>
         </motion.div>
@@ -90,7 +87,7 @@ export default function Hero() {
           />
 
           <div className="relative overflow-hidden rounded-[2.5rem] border border-green-200 bg-white shadow-2xl">
-            <Image
+            <LocalizedImage
               src="/hero-image.png"
               alt="Fresh harvest field"
               width={600}
@@ -99,10 +96,10 @@ export default function Hero() {
             />
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/75 to-transparent p-5 text-white">
               <p className="text-xs uppercase tracking-widest text-white md:text-sm">
-                This season
+                <T>{"This season"}</T>
               </p>
               <p className="text-lg font-semibold md:text-2xl">
-                Fresh from Barind mango groves
+                <T>{"Fresh from Barind mango groves"}</T>
               </p>
             </div>
           </div>
@@ -112,7 +109,7 @@ export default function Hero() {
             transition={{ duration: 4, repeat: Infinity }}
             className="absolute left-2 top-4 sm:-left-4 sm:top-8 flex items-center gap-2 rounded-2xl border border-green-200 bg-white px-3 py-2 text-xs font-semibold text-gray-800 shadow-lg md:text-sm"
           >
-            <CalendarDays className="size-4 text-green-700" /> Harvest 10 June
+            <CalendarDays className="size-4 text-green-700" /> <T>{"Harvest 10 June"}</T>
           </motion.div>
 
           <motion.div
@@ -120,7 +117,7 @@ export default function Hero() {
             transition={{ duration: 5, repeat: Infinity }}
             className="absolute -bottom-5 right-2 flex items-center gap-2 rounded-2xl border border-green-200 bg-white px-3 py-2 text-xs font-semibold text-gray-800 shadow-lg md:text-sm"
           >
-            <MapPin className="size-4 text-green-700" /> Rajshahi · 840 kg open
+            <MapPin className="size-4 text-green-700" /> <T>{"Rajshahi · 840 kg open"}</T>
           </motion.div>
         </motion.div>
       </div>

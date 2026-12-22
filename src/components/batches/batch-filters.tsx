@@ -1,5 +1,6 @@
 "use client";
 
+import { T, usePublicLanguage } from "@/components/public-language";
 import { useId } from "react";
 import {
   FiChevronDown,
@@ -52,6 +53,7 @@ export default function BatchFilters({
   endIndex,
 }: BatchFiltersProps) {
   const idPrefix = useId();
+  const { t } = usePublicLanguage();
 
   return (
     <div className="rounded-3xl border border-green-100 bg-white p-4 shadow-sm sm:p-5 md:p-6">
@@ -59,7 +61,7 @@ export default function BatchFilters({
         {/* Search by batch title or crop name */}
         <div className="md:col-span-2 xl:col-span-1">
           <label htmlFor={`${idPrefix}-search`} className={labelClass}>
-            Search
+            <T>{"Search"}</T>
           </label>
           <div className="relative">
             <FiSearch
@@ -71,7 +73,7 @@ export default function BatchFilters({
               type="text"
               value={searchText}
               onChange={(event) => onSearchChange(event.target.value)}
-              placeholder="Search by crop or harvest title..."
+              placeholder={t("Search by crop or harvest title...")}
               autoComplete="off"
               maxLength={100}
               className={`${fieldClass} pl-10 pr-10`}
@@ -80,7 +82,7 @@ export default function BatchFilters({
               <button
                 type="button"
                 onClick={() => onSearchChange("")}
-                aria-label="Clear search text"
+                aria-label={t("Clear search text")}
                 className="absolute right-2.5 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-gray-500 transition hover:bg-green-50 hover:text-green-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700/40"
               >
                 <FiX className="size-4" aria-hidden />
@@ -92,7 +94,7 @@ export default function BatchFilters({
         {/* Crop category */}
         <div>
           <label htmlFor={`${idPrefix}-category`} className={labelClass}>
-            Crop Category
+            <T>{"Crop Category"}</T>
           </label>
           <div className="relative">
             <FiTag
@@ -107,10 +109,10 @@ export default function BatchFilters({
               }
               className={selectClass}
             >
-              <option value="">All Categories</option>
+              <option value=""><T>{"All Categories"}</T></option>
               {CROP_CATEGORIES.map((item) => (
                 <option key={item} value={item}>
-                  {item}
+                  {t(item)}
                 </option>
               ))}
             </select>
@@ -124,7 +126,7 @@ export default function BatchFilters({
         {/* District (all 64 districts) */}
         <div>
           <label htmlFor={`${idPrefix}-district`} className={labelClass}>
-            District
+            <T>{"District"}</T>
           </label>
           <div className="relative">
             <FiMapPin
@@ -137,10 +139,10 @@ export default function BatchFilters({
               onChange={(event) => onDistrictChange(event.target.value)}
               className={selectClass}
             >
-              <option value="">All Districts</option>
+              <option value=""><T>{"All Districts"}</T></option>
               {DISTRICTS.map((item) => (
                 <option key={item} value={item}>
-                  {item}
+                  {t(item)}
                 </option>
               ))}
             </select>
@@ -154,7 +156,7 @@ export default function BatchFilters({
         {/* Sort */}
         <div>
           <label htmlFor={`${idPrefix}-sort`} className={labelClass}>
-            Sort By
+            <T>{"Sort By"}</T>
           </label>
           <div className="relative">
             <FiSliders
@@ -171,7 +173,7 @@ export default function BatchFilters({
             >
               {BATCH_SORT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.label)}
                 </option>
               ))}
             </select>
@@ -192,8 +194,8 @@ export default function BatchFilters({
           {total === null
             ? " "
             : total === 0
-            ? "0 harvest batches found"
-            : `Showing ${startIndex}–${endIndex} of ${total} harvest batches`}
+            ? t("0 harvest batches found")
+            : t("Showing {start}–{end} of {total} harvest batches", { start: startIndex, end: endIndex, total })}
         </p>
 
         <button
@@ -202,7 +204,7 @@ export default function BatchFilters({
           disabled={!canClearFilters}
           className="inline-flex h-10 items-center justify-center gap-2 self-start rounded-xl border border-green-200 bg-white px-4 text-sm font-semibold text-green-800 transition hover:border-green-300 hover:bg-green-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700/40 disabled:cursor-not-allowed disabled:opacity-50 sm:self-auto"
         >
-          <FiRotateCcw className="size-4" aria-hidden /> Clear Filters
+          <FiRotateCcw className="size-4" aria-hidden /> <T>{"Clear Filters"}</T>
         </button>
       </div>
     </div>

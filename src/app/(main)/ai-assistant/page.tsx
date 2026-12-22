@@ -1,3 +1,4 @@
+import { T } from "@/components/public-language";
 import type { Metadata } from "next";
 import { FaRobot } from "react-icons/fa6";
 import ChatContainer from "@/components/ai/ChatContainer";
@@ -20,16 +21,15 @@ export default function AiAssistantPage() {
 
         <div className="relative mx-auto max-w-7xl px-4 pb-10 pt-6 sm:px-6 sm:pt-8 lg:px-8 lg:pb-10 lg:pt-8">
           <span className="inline-flex items-center gap-2 rounded-full border border-green-200 bg-green-100 px-3 py-1 text-xs font-semibold text-green-800 md:text-sm">
-            <FaRobot className="size-4" aria-hidden /> AI Assistant
+            <FaRobot className="size-4" aria-hidden /> <T>{"AI Assistant"}</T>
           </span>
 
           <h1 className="mt-3 text-3xl font-bold leading-tight tracking-tight text-gray-900 md:text-4xl lg:text-5xl">
-            KrishiHaat <span className="text-green-700">AI Assistant</span>
+            KrishiHaat <span className="text-green-700"><T>{"AI Assistant"}</T></span>
           </h1>
 
           <p className="mt-2 max-w-2xl text-base leading-7 text-gray-700 md:mt-2 md:text-lg">
-            Get helpful guidance about seasonal crops, harvests, and
-            pre-ordering.
+            <T>{"Get helpful guidance about seasonal crops, harvests, and pre-ordering."}</T>
           </p>
         </div>
       </section>
@@ -53,10 +53,10 @@ export default function AiAssistantPage() {
                 </span>
                 <div className="min-w-0">
                   <h2 className="text-base font-semibold md:text-lg">
-                    KrishiHaat Assistant
+                    <T>{"KrishiHaat Assistant"}</T>
                   </h2>
                   <p className="text-sm text-green-50">
-                    Seasonal crop &amp; pre-order guide
+                    <T>{"Seasonal crop & pre-order guide"}</T>
                   </p>
                 </div>
               </div>

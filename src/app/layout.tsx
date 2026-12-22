@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Noto_Sans_Bengali } from "next/font/google";
 import { Toast } from "@heroui/react";
+import { PublicLanguageProvider } from "@/components/public-language";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -33,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <Toast.Provider placement="top end" />
-        {children}
+        <PublicLanguageProvider>{children}</PublicLanguageProvider>
       </body>
     </html>
   );

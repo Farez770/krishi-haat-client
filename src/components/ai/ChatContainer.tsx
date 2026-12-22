@@ -1,5 +1,6 @@
 "use client";
 
+import { T, usePublicLanguage } from "@/components/public-language";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Alert, Button, Spinner } from "@heroui/react";
@@ -34,6 +35,7 @@ export default function ChatContainer() {
   const sending = useRef(false);
   const end = useRef<HTMLDivElement>(null);
   const { user } = useJwtUser();
+  const { t } = usePublicLanguage();
 
   useEffect(() => {
     if (messages.length || pending) end.current?.scrollIntoView({ block: "nearest" });
@@ -78,16 +80,14 @@ export default function ChatContainer() {
   return (
     <div className="relative flex min-h-[26rem] flex-col gap-5 bg-gradient-to-b from-green-50/70 via-white to-white p-5 sm:min-h-[30rem] sm:p-7 md:min-h-[34rem]">
       {/* Conversation area */}
-      <div className="max-h-[20rem] flex-1 space-y-4 overflow-y-auto pr-1 sm:max-h-[24rem] md:max-h-[28rem]" role="log" aria-label="Conversation">
+      <div className="max-h-[20rem] flex-1 space-y-4 overflow-y-auto pr-1 sm:max-h-[24rem] md:max-h-[28rem]" role="log" aria-label={t("Conversation")}>
         {/* Welcome message */}
         <div className="flex items-start gap-3 sm:gap-4">
           <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-green-700 text-white shadow-sm">
             <FaSeedling className="size-5" aria-hidden />
           </span>
           <div className="max-w-2xl rounded-2xl rounded-tl-md border border-green-100 bg-white/90 px-4 py-3 text-sm leading-7 text-gray-700 shadow-sm backdrop-blur md:text-base">
-            Hello! I&apos;m your KrishiHaat AI Assistant. I can help you learn
-            about seasonal crops, discover harvests, and understand the
-            pre-order process.
+            <T>{"Hello! I'm your KrishiHaat AI Assistant. I can help you learn about seasonal crops, discover harvests, and understand the pre-order process."}</T>
           </div>
         </div>
 
@@ -120,8 +120,8 @@ export default function ChatContainer() {
                     {message.batches.map((batch) => (
                       <li key={batch._id} className="rounded-xl border border-green-100 bg-green-50 p-3 text-sm">
                         <Link href={`/batches/${batch._id}`} className="font-semibold text-green-900 underline">{batch.title}</Link>
-                        <p>{batch.district} · BDT {batch.pricePerKg}/kg · {batch.availableKg} kg available</p>
-                        <p>Minimum {batch.minOrderKg} kg · Delivery BDT {batch.deliveryCharge}</p>
+                        <p>{t("{district} · BDT {price}/kg · {stock} kg available", { district: batch.district, price: batch.pricePerKg, stock: batch.availableKg })}</p>
+                        <p>{t("Minimum {quantity} kg · Delivery BDT {delivery}", { quantity: batch.minOrderKg, delivery: batch.deliveryCharge })}</p>
                       </li>
                     ))}
                   </ul>
@@ -138,7 +138,7 @@ export default function ChatContainer() {
             </span>
             <div className="flex items-center gap-2 rounded-2xl rounded-tl-md border border-green-100 bg-white/90 px-4 py-3 text-sm text-gray-600 shadow-sm backdrop-blur">
               <Spinner size="sm" color="current" className="text-green-700" aria-hidden />
-              KrishiHaat Assistant is thinking...
+              <T>{"KrishiHaat Assistant is thinking..."}</T>
             </div>
           </div>
         )}
@@ -149,9 +149,9 @@ export default function ChatContainer() {
         <Alert status="danger" className="rounded-2xl">
           <Alert.Indicator />
           <Alert.Content>
-            <Alert.Title>Assistant unavailable</Alert.Title>
-            <Alert.Description>{error}</Alert.Description>
-            {pending && <Button type="button" variant="outline" size="sm" onPress={() => void handleSend(pending.content)}>Try again</Button>}
+            <Alert.Title><T>{"Assistant unavailable"}</T></Alert.Title>
+            <Alert.Description>{t(error)}</Alert.Description>
+            {pending && <Button type="button" variant="outline" size="sm" onPress={() => void handleSend(pending.content)}><T>{"Try again"}</T></Button>}
           </Alert.Content>
         </Alert>
       )}
@@ -160,10 +160,10 @@ export default function ChatContainer() {
       <div className="mt-auto border-t border-green-100/80 pt-4">
         {!user ? (
           <Link href={{ pathname: "/login", query: { redirect: "/ai-assistant" } }} className="font-semibold text-green-800 underline">
-            Log in as a buyer to chat
+            <T>{"Log in as a buyer to chat"}</T>
           </Link>
         ) : (user.role ?? "user") !== "user" ? (
-          <p className="text-sm text-gray-600">This assistant is available to buyer accounts.</p>
+          <p className="text-sm text-gray-600"><T>{"This assistant is available to buyer accounts."}</T></p>
         ) : (
           <ChatInput onSend={handleSend} isLoading={isLoading} />
         )}

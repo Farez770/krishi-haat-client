@@ -1,5 +1,6 @@
 "use client";
 
+import { T, usePublicLanguage } from "@/components/public-language";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -31,6 +32,7 @@ function dashboardPath(role?: AuthUser["role"]) {
 
 export default function AuthBtn() {
   const router = useRouter();
+  const { t } = usePublicLanguage();
   const [loggingOut, setLoggingOut] = useState(false);
   // Read the user from the JWT cookie (no session call needed).
   const { user: jwtUser } = useJwtUser();
@@ -43,11 +45,11 @@ export default function AuthBtn() {
       const { error } = await authClient.signOut();
       if (error) throw new Error(error.message || "Could not log out.");
       clearJwtTokenCookie();
-      toast.success("Logged out successfully.");
+      toast.success(t("Logged out successfully."));
       router.push("/");
       router.refresh();
     } catch (error) {
-      toast.danger(error instanceof Error ? error.message : "Could not log out.");
+      toast.danger(t(error instanceof Error ? error.message : "Could not log out."));
     } finally {
       setLoggingOut(false);
     }
@@ -61,14 +63,14 @@ export default function AuthBtn() {
           onClick={() => router.push("/login")}
           className="rounded border border-green-700 bg-white px-5 py-2.5 text-sm font-semibold text-green-800 transition hover:bg-green-50 md:px-4 md:py-2 md:text-base cursor-pointer"
         >
-          Login
+          <T>{"Login"}</T>
         </button>
         <button
           type="button"
           onClick={() => router.push("/register")}
           className="rounded border border-black/10 bg-green-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-green-800 md:px-4 md:py-2 md:text-base cursor-pointer"
         >
-          Register
+          <T>{"Register"}</T>
         </button>
       </div>
     );
@@ -76,7 +78,7 @@ export default function AuthBtn() {
 
   return (
     <Popover>
-      <Popover.Trigger aria-label="Open profile menu">
+      <Popover.Trigger aria-label={t("Open profile menu")}>
         <span
           className="flex items-center gap-2 rounded-full border border-green-700 bg-white p-1 pr-2 transition hover:bg-green-50"
         >
@@ -93,16 +95,16 @@ export default function AuthBtn() {
           <ProfileAvatar image={user.image} name={user.name} size="md" />
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">
-              {user.name ?? "KrishiHaat user"}
+              {user.name ?? t("KrishiHaat user")}
             </p>
             <p className="truncate text-xs text-gray-500">{user.email}</p>
           </div>
         </div>
 
         <div className="mt-3 flex items-center justify-between">
-          <span className="text-xs text-gray-500">Account type</span>
+          <span className="text-xs text-gray-500"><T>{"Account type"}</T></span>
           <span className="rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-semibold text-green-800">
-            {roleLabel(user.role)}
+            {t(roleLabel(user.role))}
           </span>
         </div>
 
@@ -113,9 +115,9 @@ export default function AuthBtn() {
           className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium hover:bg-green-50"
         >
           <LayoutDashboard className="size-4" />
-          Dashboard
+          <T>{"Dashboard"}</T>
         </Link>
-        <Link href="/dashboard/profile" className="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-green-50">My Profile</Link>
+        <Link href="/dashboard/profile" className="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-green-50"><T>{"My Profile"}</T></Link>
 
         <button
           type="button"
@@ -124,7 +126,7 @@ export default function AuthBtn() {
           className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
         >
           {loggingOut ? <Loader className="size-4 animate-spin" aria-hidden /> : <LogOut className="size-4" aria-hidden />}
-          {loggingOut ? "Logging out..." : "Logout"}
+          {t(loggingOut ? "Logging out..." : "Logout")}
         </button>
       </Popover.Content>
     </Popover>

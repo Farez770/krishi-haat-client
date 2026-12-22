@@ -1,5 +1,6 @@
 "use client";
 
+import { T, usePublicLanguage } from "@/components/public-language";
 import { useState } from "react";
 import { Button, Input } from "@heroui/react";
 import { FiHelpCircle, FiSend } from "react-icons/fi";
@@ -17,6 +18,7 @@ type ChatInputProps = {
 };
 
 export default function ChatInput({ onSend, isLoading }: ChatInputProps) {
+  const { t } = usePublicLanguage();
   const [message, setMessage] = useState("");
 
   const canSend = message.trim().length > 0;
@@ -38,7 +40,7 @@ export default function ChatInput({ onSend, isLoading }: ChatInputProps) {
       <div className="flex items-center justify-between gap-2">
         <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-green-700">
           <FiHelpCircle className="size-4" aria-hidden />
-          Suggested questions
+          <T>{"Suggested questions"}</T>
         </p>
       </div>
 
@@ -50,10 +52,10 @@ export default function ChatInput({ onSend, isLoading }: ChatInputProps) {
             variant="outline"
             size="sm"
             isDisabled={isLoading}
-            onClick={() => setMessage(question)}
-            className="h-auto rounded-full border-green-200 bg-white px-3 py-2 text-left text-sm font-medium text-green-800 transition hover:border-green-300 hover:bg-green-50 sm:text-sm"
+            onClick={() => setMessage(t(question))}
+            className="h-auto max-w-full whitespace-normal rounded-full border-green-200 bg-white px-3 py-2 text-left text-sm font-medium text-green-800 transition hover:border-green-300 hover:bg-green-50 sm:text-sm"
           >
-            {question}
+            {t(question)}
           </Button>
         ))}
       </div>
@@ -63,8 +65,8 @@ export default function ChatInput({ onSend, isLoading }: ChatInputProps) {
           fullWidth
           maxLength={800}
           disabled={isLoading}
-          aria-label="Message"
-          placeholder="Ask about crops, harvests or pre-orders..."
+          aria-label={t("Message")}
+          placeholder={t("Ask about crops, harvests or pre-orders...")}
           value={message}
           onChange={(event) => setMessage(event.target.value)}
           className="h-11 rounded-xl border-input bg-white text-sm text-gray-800 placeholder:text-gray-600 focus:border-ring focus:ring-2 focus:ring-ring"
@@ -73,7 +75,7 @@ export default function ChatInput({ onSend, isLoading }: ChatInputProps) {
           type="submit"
           isDisabled={!canSend || isLoading}
           isIconOnly
-          aria-label="Send message"
+          aria-label={t("Send message")}
           variant="primary"
           className="size-11 shrink-0 rounded-xl"
         >

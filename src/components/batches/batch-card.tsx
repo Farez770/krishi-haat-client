@@ -1,19 +1,11 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
+import { HarvestDate, T } from "@/components/public-language";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { FiArrowRight, FiCalendar, FiMapPin } from "react-icons/fi";
 import type { PublicHarvestBatch } from "@/types/batch";
-
-function formatHarvestDate(value: string) {
-  return new Date(value).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-}
 
 type HarvestBatchCardProps = {
   batch: PublicHarvestBatch;
@@ -50,7 +42,7 @@ export default function HarvestBatchCard({
         />
         {soldOut ? (
           <span className="absolute left-4 top-4 rounded-full bg-red-600 px-3 py-1 text-xs font-semibold text-white shadow-sm">
-            Sold Out
+            <T>{"Sold Out"}</T>
           </span>
         ) : null}
       </div>
@@ -74,7 +66,7 @@ export default function HarvestBatchCard({
               className="size-4 shrink-0 text-green-700"
               aria-hidden
             />
-            Harvest {formatHarvestDate(batch.harvestDate)}
+            <T>{"Harvest"}</T> <HarvestDate value={batch.harvestDate} short />
           </p>
         </div>
 
@@ -83,20 +75,20 @@ export default function HarvestBatchCard({
             <p className="text-2xl font-bold text-green-700 md:text-3xl">
               ৳{batch.pricePerKg}
             </p>
-            <p className="font-[family-name:var(--font-bangla)] text-sm text-gray-700">
-              প্রতি কেজি
+            <p className="text-sm text-gray-700">
+              <T>{"per kg"}</T>
             </p>
           </div>
           <p className="text-right text-sm font-medium text-gray-800 md:text-base">
-            {batch.availableKg} kg
+            {batch.availableKg} <T>{"kg"}</T>
             <span className="block text-sm font-normal text-gray-700">
-              available
+              <T>{"available"}</T>
             </span>
           </p>
         </div>
 
         <p className="mt-3 text-sm text-gray-700">
-          Farm: {batch.farmName}
+          <T>{"Farm:"}</T> {batch.farmName}
         </p>
 
         <div className="mt-auto pt-5">
@@ -104,7 +96,7 @@ export default function HarvestBatchCard({
             href={`/batches/${batch._id}`}
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-black/10 bg-green-700 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-green-800 md:py-3.5 md:text-base"
           >
-            View Details <FiArrowRight className="size-4" aria-hidden />
+            <T>{"View Details"}</T> <FiArrowRight className="size-4" aria-hidden />
           </Link>
         </div>
       </div>

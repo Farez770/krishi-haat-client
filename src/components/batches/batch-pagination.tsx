@@ -1,5 +1,6 @@
 "use client";
 
+import { T, usePublicLanguage } from "@/components/public-language";
 import { FiChevronLeft, FiChevronRight } from "react-icons/fi";
 
 type BatchPaginationProps = {
@@ -64,24 +65,25 @@ export default function BatchPagination({
   totalPages,
   onPageChange,
 }: BatchPaginationProps) {
+  const { t } = usePublicLanguage();
   if (totalPages <= 1) return null;
 
   const pageItems = getPageItems(page, totalPages);
 
   return (
     <nav
-      aria-label="Harvest batch pagination"
+      aria-label={t("Harvest batch pagination")}
       className="mt-10 flex flex-wrap items-center justify-center gap-2"
     >
       <button
         type="button"
         onClick={() => onPageChange(page - 1)}
         disabled={page <= 1}
-        aria-label="Go to previous page"
+        aria-label={t("Go to previous page")}
         className={arrowButtonClass}
       >
         <FiChevronLeft className="size-4" aria-hidden />
-        Previous
+        <T>{"Previous"}</T>
       </button>
 
       {pageItems.map((item, index) =>
@@ -98,7 +100,7 @@ export default function BatchPagination({
             key={item}
             type="button"
             onClick={() => onPageChange(item)}
-            aria-label={`Go to page ${item}`}
+            aria-label={t("Go to page {page}", { page: item })}
             aria-current={item === page ? "page" : undefined}
             className={`grid h-10 min-w-10 place-items-center rounded-xl border px-2 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-700/40 ${
               item === page
@@ -115,10 +117,10 @@ export default function BatchPagination({
         type="button"
         onClick={() => onPageChange(page + 1)}
         disabled={page >= totalPages}
-        aria-label="Go to next page"
+        aria-label={t("Go to next page")}
         className={arrowButtonClass}
       >
-        Next
+        <T>{"Next"}</T>
         <FiChevronRight className="size-4" aria-hidden />
       </button>
     </nav>

@@ -1,5 +1,6 @@
 "use client";
 
+import { T } from "@/components/public-language";
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Leaf, Mail, MapPin, Phone } from "lucide-react";
@@ -50,8 +51,7 @@ export default function Footer() {
             KrishiHaat
           </Link>
           <p className="mt-3 max-w-xs text-sm leading-7 text-green-100 md:text-base">
-            Pre-order this season&apos;s harvest straight from verified farmer
-            groups and get fresh produce delivered after harvest.
+            <T>{"Pre-order this season's harvest straight from verified farmer groups and get fresh produce delivered after harvest."}</T>
           </p>
           <div className="mt-4 flex items-center gap-2">
             <a
@@ -80,13 +80,13 @@ export default function Footer() {
 
         <div>
           <h3 className="text-sm font-semibold text-white md:text-base">
-            Quick Links
+            <T>{"Quick Links"}</T>
           </h3>
           <ul className="mt-3 space-y-2 text-sm text-green-100 md:text-base">
             {quickLinks.map((link) => (
               <li key={link.href}>
                 <Link href={link.href} className="transition hover:text-white">
-                  {link.label}
+                  <T>{link.label}</T>
                 </Link>
               </li>
             ))}
@@ -95,18 +95,18 @@ export default function Footer() {
 
         <div>
           <h3 className="text-sm font-semibold text-white md:text-base">
-            Crop Categories
+            <T>{"Crop Categories"}</T>
           </h3>
           <ul className="mt-3 space-y-2 text-sm text-green-100 md:text-base">
             {categories.map((category) => (
-              <li key={category}>{category}</li>
+              <li key={category}><T>{category}</T></li>
             ))}
           </ul>
         </div>
 
         <div>
           <h3 className="text-sm font-semibold text-white md:text-base">
-            Contact
+            <T>{"Contact"}</T>
           </h3>
           <ul className="mt-3 space-y-3 text-sm text-green-100 md:text-base">
             <li className="flex items-center gap-2">
@@ -116,15 +116,14 @@ export default function Footer() {
               <Phone className="size-4 text-green-300" /> +880 1700 000000
             </li>
             <li className="flex items-start gap-2">
-              <MapPin className="mt-1 size-4 text-green-300" /> Dhaka,
-              Bangladesh
+              <MapPin className="mt-1 size-4 text-green-300" /> <T>{"Dhaka, Bangladesh"}</T>
             </li>
           </ul>
         </div>
       </div>
 
       <div className="border-t border-green-800 py-5 text-center text-xs text-green-200 md:text-sm">
-        © {year} KrishiHaat. All rights reserved.
+        © {year} <T>{"KrishiHaat. All rights reserved."}</T>
       </div>
     </footer>
   );
