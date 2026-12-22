@@ -13,6 +13,12 @@ const links = [
   { href: "/about", label: "About" },
 ];
 
+const aiBadge = (
+  <span aria-hidden="true" className="ml-1.5 inline-block rounded-full border border-green-200 bg-green-100 px-1.5 py-0.5 align-middle text-[10px] leading-none font-semibold text-green-900">
+    AI
+  </span>
+);
+
 export default function Navbar() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
@@ -42,6 +48,7 @@ export default function Navbar() {
               }`}
             >
               {link.label}
+              {link.href === "/ai-assistant" && aiBadge}
             </Link>
           ))}
         </div>
@@ -75,6 +82,7 @@ export default function Navbar() {
                 }`}
               >
                 {link.label}
+                {link.href === "/ai-assistant" && aiBadge}
               </Link>
             ))}
           </div>

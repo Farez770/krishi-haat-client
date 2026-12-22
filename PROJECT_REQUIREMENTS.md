@@ -565,7 +565,7 @@ Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and `STRIPE_RETURN_BASE_URL` o
 
 # 17. AI Integration (Google Gemini — must)
 
-- `[x]` UI: `/ai-assistant` page reachable from the navbar
+- `[x]` UI: `/ai-assistant` page reachable from the navbar, with a small AI badge in desktop and mobile navigation.
 - `[x]` Clean interface with welcome message and suggested questions
 - `[x]` Chat input, conversation state, loading state UI, error state UI
 - `[x]` Buyer-only `POST /ai/chat` uses the official Gemini SDK through the Express AI module.

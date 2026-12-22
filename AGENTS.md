@@ -1675,3 +1675,7 @@ These instructions apply to the KrishiHaat project only, until the project is co
 - My Orders shows Download Invoice for paid orders and checks the current payment status from the existing owned order details endpoint before generating the file.
 - The approved client PDF renderer uses stored order amounts and embeds an open-license Bengali font for mixed-language order details.
 - A browser smoke test downloaded and rendered a one-page invoice for a paid fixture and confirmed the action was absent for an unpaid fixture.
+
+### AI Assistant navbar badge
+
+- Added the same decorative AI pill to the desktop and mobile navbar links while retaining their existing labels and active states.
