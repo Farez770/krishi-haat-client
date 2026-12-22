@@ -1514,3 +1514,12 @@ These instructions apply to the KrishiHaat project only, until the project is co
 - Targeted ESLint, TypeScript, `npm run build`, and `git diff --check` passed.
 - Remaining limitation. If image upload succeeds and batch creation fails, retrying uploads the image again. ImgBB test images and images from failed creates are not deleted automatically.
 - Suggested commit message is `feat(operator): submit harvest batches`. The operator My Batches UI remains pending.
+
+### Phases FS04.7 and FS04.8 — My Batches and Edit Batch (complete)
+
+- Added `/dashboard/operator/my-batches` and enabled the operator sidebar link for verified and unverified operators. The responsive HeroUI table reads owned batches from `GET /batches/my-batches` and includes status chips, loading, error/retry, and empty states.
+- The prefilled HeroUI edit modal allows open batches only. It sends changed editable fields through `PATCH /batches/:id`, validates total stock against sold stock and minimum order against total stock, and permits an existing harvest date to remain when other fields change. Crop and operator data are excluded from updates.
+- Verified operators can preview and upload an optional replacement image through the shared ImgBB helper. Saving prevents duplicate submissions, preserves form values on failure, shows a toast, and refreshes the table on success.
+- Targeted ESLint, TypeScript, and a live smoke test passed. The smoke test covered owned listing, disabled editing for a delivered batch, prefill, sold-stock validation, API rejection after a status change, values preserved after rejection, image replacement, persisted stock and identity fields, table refresh, and unverified listing and text edits. Temporary MongoDB fixtures were removed.
+- Delete, Update Status, and View Orders remain disabled. The existing list API returns all owned batches without pagination. A failed edit after successful upload can leave an unused image on ImgBB. The server-side stock concurrency limitation recorded in FS04.5.1 still applies.
+- Suggested commit message is `feat(operator): list and edit harvest batches`.

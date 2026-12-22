@@ -64,7 +64,7 @@ const roleNavItems: Record<DashboardRole, NavItem[]> = {
       icon: FiPlus,
       requiresVerification: true,
     },
-    { label: "My Batches", icon: FiPackage },
+    { label: "My Batches", href: "/dashboard/operator/my-batches", icon: FiPackage },
   ],
   admin: [
     { label: "Overview", href: "/dashboard/admin", icon: FiGrid },

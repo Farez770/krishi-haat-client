@@ -29,7 +29,7 @@ working checklist, not a marketing document.
 | `[ ]` | Not started |
 | `[!]` | Deviation or decision needed (current implementation does not match the requirement) |
 
-**Last status review** — 2026-12-22, after FS04.6.3 Add Batch API Integration.
+**Last status review** — 2026-12-22, after FS04.7 My Batches and FS04.8 Edit Batch.
 Statuses must be re-verified before being changed.
 
 ---
@@ -316,7 +316,7 @@ Required final fields:
 | Payment History | `/dashboard/user/payments` | User | `[ ]` |
 | Operator Dashboard | `/dashboard/operator` | Operator | `[~]` static overview + verification banner |
 | Add Batch | `/dashboard/operator/add-batch` | Operator | `[x]` FS04.6.1 |
-| My Batches | `/dashboard/operator/my-batches` | Operator | `[ ]` |
+| My Batches | `/dashboard/operator/my-batches` | Operator | `[x]` FS04.7 |
 | Batch Orders | `/dashboard/operator/my-batches/[id]` | Operator | `[ ]` |
 | Admin Dashboard | `/dashboard/admin` | Admin | `[~]` placeholder overview only: FS03.7 removed the old pending-operator verification UI and added a pointer card linking to Manage Users; analytics stats and chart still pending |
 | Manage Crops | `/dashboard/admin/crops` | Admin | `[x]` list UI with real data + states (FS02.5); Add Crop modal wired to ImgBB upload + `POST /crops` with refresh (FS02.6.2); Edit Crop modal wired to `PATCH /crops/:id` with optional image replacement + refresh (FS02.7.1); Activate/Deactivate wired through a reusable HeroUI confirmation modal with toasts + refresh (FS02.7.2); Delete wired through a HeroUI confirmation modal with permanent-deletion warning, 409/error toast, and refresh (FS02.7.3) |
@@ -468,8 +468,8 @@ Required final fields:
 
 - `[x]` Backend list API ready: `GET /batches/my-batches` (FS04.4, verified 13/13 checks) — operator-only (verified or unverified can view), own batches only from fresh `req.user`, all statuses, newest `createdAt` first, raw array / `[]` when empty; no pagination or filters
 - `[x]` Backend update API ready: `PATCH /batches/:id` (FS04.5.1, verified 24/24 checks) — owner-only from fresh `req.user`, `open` batches only, editable fields validated, `totalKg >= soldKg`, server recalculates `availableKg`, client `availableKg` rejected
-- `[ ]` Table: image, title, crop, harvest date, sold/total kg, price/kg, status badge
-- `[ ]` Edit UI for open batches (uses the ready `PATCH /batches/:id` API); `totalKg` cannot go below kg already sold
+- `[x]` FS04.7 displays owned batches in a responsive HeroUI table with image, title, crop, district, harvest date, price/kg, available/total stock, status chips, and actions. The operator sidebar link is enabled for verified and unverified operators. The page has loading, error/retry, and empty states.
+- `[x]` FS04.8 edits open batches through `PATCH /batches/:id`, validates total stock against sold stock, and refreshes the table after saving. Crop and operator data remain unchanged. Verified operators can optionally replace the image through the shared ImgBB upload route. Unverified operators can edit other fields.
 - `[x]` Backend delete API ready: `DELETE /batches/:id` (FS04.5.3, verified 18/18 checks) — owner-only from fresh `req.user`, validates batch id, rejects sold batches (`availableKg < totalKg`) as temporary sold-stock protection, conditional atomic delete matching id + owner + unchanged `totalKg`/`availableKg`; mandatory confirmed-order delete guard pending Orders module
 - `[ ]` Delete UI with confirmation modal — wire to the ready delete API; final guard must include confirmed orders once the Orders module exists
 - `[x]` Backend status API ready: `PATCH /batches/:id/status` (FS04.5.2, verified 20/20 checks) — owner-only from fresh `req.user`, accepts only `status`, enforces `open → dispatched`, `open → cancelled`, `dispatched → delivered`, rejects final/invalid transitions atomically, updates only `status`
@@ -725,7 +725,7 @@ Required final fields:
 # 28. Suggested Build Order (remaining work)
 
 1. **Server foundation:** `/api` prefix migration (with frontend) and public `batches` list/details API with server-side search/filter/sort/pagination (Challenges 1 & 3). Crop CRUD APIs (FS02.3), the final `batches` model (FS04.2), and batch creation from the verified-operator form (FS04.6.3) are complete.
-2. **Operator features:** my-batches list API done (FS04.4, verified 13/13 checks; frontend page still pending), batch update API done (FS04.5.1, verified 24/24 checks; frontend edit UI pending), batch status API done (FS04.5.2, verified 20/20 checks; frontend status buttons and order-status synchronization pending), and batch delete API done (FS04.5.3, verified 18/18 checks; temporary sold-stock protection with mandatory confirmed-order guard pending Orders module and frontend delete UI pending), batch orders list, operator stats aggregation. Add concurrency-safe stock updates before Stripe payment decrement.
+2. **Operator features:** My Batches and editing open batches are complete (FS04.7 and FS04.8). Status and Delete APIs are complete (FS04.5.2 and FS04.5.3). Status, Delete, and View Orders actions remain disabled. Batch orders, the confirmed-order deletion guard, order-status synchronization, and operator stats aggregation are pending. Add concurrency-safe stock updates before Stripe payment decrement.
 3. **Orders + Stripe:** order creation, Stripe checkout, webhooks/verification, payment pages, atomic no-overselling (Challenge 4), payment records.
 4. **Admin features:** crops CRUD (list UI done in FS02.5; Add Crop fully wired to ImgBB upload + `POST /crops` in FS02.6.2; Edit Crop modal wired to `PATCH /crops/:id` with optional image replacement in FS02.7.1; Activate/Deactivate wired through one reusable HeroUI confirmation modal in FS02.7.2; Delete wired through a HeroUI confirmation modal with 409/error handling in FS02.7.3), users management complete and reviewed (APIs in FS03.2/FS03.3; `/dashboard/admin/users` table UI in FS03.4, role filter in FS03.5, Verify/Unverify modal in FS03.6; FS03.7 removed the legacy overview verification UI and legacy `/admin/operators/...` endpoints), all batches, transactions, overview analytics + chart.
 5. **Shared profile:** `/dashboard/profile` with image upload.
