@@ -1594,3 +1594,10 @@ These instructions apply to the KrishiHaat project only, until the project is co
 - `GET /batches/:id/orders` checks ownership and returns the batch summary and required order and delivery fields. Verified and unverified operators can read owned data. The verification warning, verified-only creation, and status synchronization remain in place.
 - The operator overview uses real metrics. My Batches links to the responsive Batch Orders table with stock and revenue summary, status badges, and loading, error, and empty states.
 - A live MongoDB smoke test verified operator-only access, ownership isolation, unverified access and creation restrictions, VALID-only revenue, empty batches, and status synchronization. Temporary fixtures were removed.
+
+### FS11 — Admin Dashboard (complete)
+
+- `GET /admin/stats` uses MongoDB aggregation for total accounts, operator and pending verification counts, total batches, VALID-only gross revenue, and six UTC monthly order counts. The admin overview shows those metrics and a CSS bar chart with labeled values.
+- `GET /admin/batches` returns a read-only batch list, and `GET /admin/payments` returns terminal transactions and gross VALID revenue. Both support the assignment's server-side status filter and use the existing admin middleware. Revenue does not change when the transactions filter changes.
+- All Batches and Transactions have enabled sidebar links, responsive HeroUI tables, loading, error, and empty states. Manage Crops, Manage Users, and payment processing were preserved. No chart package was needed.
+- A live MongoDB smoke test verified admin-only access, monthly order counts, VALID-only revenue, stock calculations, filters, and the existing Manage Users endpoint. Temporary fixtures were removed.

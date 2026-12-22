@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { FiArrowRight, FiShield, FiUsers } from "react-icons/fi";
 import { requireRole } from "@/lib/auth-server";
+import AdminOverview from "@/components/dashboard/admin-overview";
 
 export const instant = false;
 
@@ -21,6 +22,8 @@ export default async function AdminDashboardPage() {
           Manage crops, users, and operator verification from the admin panel.
         </p>
       </div>
+
+      <AdminOverview />
 
       <div className="rounded-2xl border border-green-900/10 bg-white p-6 shadow-sm">
         <div className="flex items-center gap-2">

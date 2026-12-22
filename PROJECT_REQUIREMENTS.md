@@ -29,7 +29,7 @@ working checklist, not a marketing document.
 | `[ ]` | Not started |
 | `[!]` | Deviation or decision needed (current implementation does not match the requirement) |
 
-**Last status review** — 2026-12-22, after FS10 Operator Dashboard.
+**Last status review** — 2026-12-22, after FS11 Admin Dashboard.
 Statuses must be re-verified before being changed.
 
 ---
@@ -425,7 +425,7 @@ Required final fields:
 - `[x]` Link back to Home
 - `[x]` Sidebar menu changes by role
 - `[x]` Full-width dashboard, consistent theme
-- `[ ]` Overview numbers for Operator and Admin must come from MongoDB **aggregation pipelines** (`$match`, `$group`, `$sum`)
+- `[x]` Operator and Admin overview numbers come from MongoDB aggregation pipelines.
 - `[~]` Sidebar items for unimplemented pages are currently disabled placeholders — Manage Crops (FS02.5) and Manage Users (FS03.4) links are enabled in the admin sidebar; remaining unimplemented items stay disabled until their pages are built
 
 ---
@@ -490,8 +490,8 @@ Required final fields:
 
 ## 14.1 `/dashboard/admin` (Overview analytics)
 
-- `[ ]` Stats via aggregation: Total Users, Total Operators (+ how many pending verification), Total Batches, Total Revenue (BDT)
-- `[ ]` One chart from an aggregation (revenue by crop category or orders per month; Recharts or similar)
+- `[x]` Admin-only `GET /admin/stats` aggregates total accounts, operators, operators pending verification, batches, and gross BDT revenue from VALID payments.
+- `[x]` Orders by Month displays the latest six UTC calendar months from MongoDB, including zero-order months. The responsive bar chart uses CSS and readable month labels and counts.
 - `[x]` Verification UI moved off `/dashboard/admin` — FS03.7 removed the old pending-operator verification card and `pending-operators.tsx` component; the overview now renders a short pointer card with an "Open Manage Users" link to `/dashboard/admin/users`, and the legacy `GET /admin/operators/pending` / `PATCH /admin/operators/:id/verify` endpoints were removed after having no consumers (FS03.7, 15/15 checks)
 
 ## 14.2 `/dashboard/admin/crops` (full CRUD)
@@ -516,14 +516,15 @@ Required final fields:
 
 ## 14.4 `/dashboard/admin/batches`
 
-- `[ ]` Read-only table of every batch: operator, crop, harvest date, sold/total kg, status
-- `[ ]` Status filter
+- `[x]` The read-only table shows each batch's operator, crop, harvest date, sold/total kilograms, and status.
+- `[x]` Admin-only `GET /admin/batches?status=...` filters by open, dispatched, delivered, or cancelled.
 
 ## 14.5 `/dashboard/admin/transactions`
 
-- `[ ]` Table: transaction ID, buyer, operator, crop, amount, method, status, date
-- `[ ]` Status filter
-- `[ ]` Total valid revenue above the table
+- `[x]` Transactions displays transaction ID, buyer and operator emails, crop, amount, method, status, and date.
+- `[x]` Admin-only `GET /admin/payments?status=...` filters terminal attempts by VALID, FAILED, or CANCELLED.
+- `[x]` The gross platform VALID revenue is independent of the selected status and appears above the table.
+- `[x]` Both lists have sidebar links, horizontally scrollable tables, and loading, error, and empty states.
 
 ---
 
