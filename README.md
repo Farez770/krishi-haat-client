@@ -1,33 +1,84 @@
-# KrishiHaat
+# KrishiHaat — Farm-to-Table Pre-order Platform
 
-KrishiHaat is a farm-to-home harvest pre-order platform. It connects verified Bangladeshi operators with buyers who want to reserve seasonal produce before harvest.
+![Next.js 16](https://img.shields.io/badge/Next.js-16-171717)
+![React 19](https://img.shields.io/badge/React-19-087EA4)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6)
+![HeroUI](https://img.shields.io/badge/HeroUI-14532D)
+![Stripe sandbox](https://img.shields.io/badge/Stripe-sandbox-635BFF)
 
-## Features
+KrishiHaat connects verified Bangladeshi farmers and cooperatives with buyers who want to reserve fresh produce before harvest. Buyers can see the farm, harvest date, stock, and price before ordering. Operators can gauge demand in advance and plan harvesting, packing, and delivery.
 
-- Browse live harvest batches with district and crop filters, price and harvest sorting, and server-side pagination.
-- Register as a buyer or operator, update your profile, and use a role-based dashboard.
-- Pre-order by kilogram and pay in BDT through Stripe sandbox Checkout. Verified payments update stock atomically.
-- Download a PDF invoice from **Dashboard → My Orders** after an order is paid. The invoice uses the quantities and BDT amounts saved with the order.
-- Switch between English and বাংলা from the public navbar. The setting is saved in the browser and applies to Home, Harvest Batches, Batch Details, About, and the AI Assistant interface.
-- Manage batches, crops, operator verification, orders, and payment records from the appropriate dashboards.
-- Ask the Gemini-powered AI Assistant about crops, ordering, or available batches by district, quantity, and budget. Batch prices and stock come from MongoDB. Sign in as a buyer to chat.
+## Project links
+
+| Resource | Location |
+| --- | --- |
+| Live website | `<deployed-client-url>` — deployment URL pending |
+| Client source | [krishi-haat-client](https://github.com/Farez770/krishi-haat-client) |
+| Server source and API reference | [krishi-haat-server](https://github.com/Farez770/krishi-haat-server) |
+
+### Demo accounts
+
+The entries below are placeholders. Share credentials for dedicated demo accounts privately.
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `<demo-admin-email>` | `<demo-admin-password>` |
+| Verified operator | `<demo-operator-email>` | `<demo-operator-password>` |
+| Buyer | `<demo-buyer-email>` | `<demo-buyer-password>` |
+
+## What you can do
+
+| Role | Features |
+| --- | --- |
+| Visitor | Browse seasonal harvests, search by batch or crop name, filter by category and district, and sort by price or harvest date. Filters and pagination stay in the URL. The public navbar switches between English and Bangla and remembers the choice. |
+| Buyer | Pre-order by kilogram, pay through Stripe sandbox Checkout, track orders and payment history, and download a PDF invoice for a paid order from **My Orders**. The invoice uses the amounts saved with the order. |
+| Operator | Review owned batches, buyer orders, stock and revenue. After admin verification, publish and manage batches and update fulfillment status. |
+| Admin | Manage crops, review users and verify operators, monitor batches and transactions, and view platform analytics. |
+
+All signed-in roles can manage their own profiles. BetterAuth handles email and password authentication and supports Google sign-in when configured.
+
+### Gemini Harvest Assistant
+
+Signed-in buyers can ask about seasonal crops, pre-ordering, or available harvests that fit a budget, district, and quantity. The Express API uses Gemini and the current crop and batch data in MongoDB to return guidance and links to matching batches.
+
+### Payments and stock
+
+The server snapshots the price per kilogram and delivery charge, calculates the BDT total, and opens a Stripe-hosted Checkout Session. Verified payments confirm orders and deduct stock atomically. If stock is no longer available when payment is verified, the order enters the refund workflow.
+
+## Technology stack
+
+| Area | npm packages |
+| --- | --- |
+| Application | `next`, `react`, `react-dom`, `typescript` |
+| UI and motion | `@heroui/react`, `@heroui/styles`, `@base-ui/react`, `tailwindcss`, `@tailwindcss/turbopack`, `framer-motion`, `react-icons`, `lucide-react`, `shadcn`, `class-variance-authority`, `cn`, `tw-animate-css` |
+| Authentication and data | `better-auth`, `@better-auth/mongo-adapter`, `mongodb`, `jose` |
+| PDF invoices | `@react-pdf/renderer` |
 
 ## Run locally
 
-1. In the client, copy .env.example to .env.local and fill in the required values. Run npm ci, then npm run dev.
-2. In the Express server, copy .env.example to .env. Configure transaction-capable MongoDB and run npm ci, then node index.js.
-3. Open http://localhost:3000. Express normally runs at http://localhost:5000.
+Use Node.js 24 and npm. Set up the [Express API](https://github.com/Farez770/krishi-haat-server#run-locally) and use the same transaction-capable MongoDB deployment for both apps.
 
-Google OAuth and ImgBB credentials belong in the Next.js server environment. Gemini and Stripe credentials belong in the Express server environment. Never commit real environment files or personal credentials.
+```bash
+git clone https://github.com/Farez770/krishi-haat-client.git
+cd krishi-haat-client
+npm ci
+cp .env.example .env.local
+```
 
-## Submission
+In PowerShell, use `Copy-Item .env.example .env.local` for the copy step. Set the values in `.env.local` before starting Next.js.
 
-- **Source repositories** — [client](https://github.com/Farez770/krishi-haat-client) and [server](https://github.com/Farez770/krishi-haat-server).
-- **Live site and API URLs** — pending deployment. The assignment demo URL is a reference site.
-- **Admin, verified operator, and buyer test credentials** — provision disposable accounts on the deployed site and supply them privately in the assignment submission.
-- **Deployment verification** — confirm CORS, Google login and private route reloads against the deployed URLs, configure the Stripe sandbox webhook, complete a test-card payment, and populate the required demonstration data.
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_API_URL` | Express base URL. Use `http://localhost:5000` locally. This value is exposed to the browser. |
+| `CLIENT_URL` | Client origin trusted by BetterAuth. Use `http://localhost:3000` locally. |
+| `BETTER_AUTH_URL` | BetterAuth base URL, typically the same as `CLIENT_URL`. Match the value in the Express environment. |
+| `MONGODB_URL` | Server-only connection URI for the shared `krishi-haat-DB` database. |
+| `BETTER_AUTH_SECRET` | Server-only authentication secret. Set a strong value, especially for production. |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Server-side Google OAuth configuration for Google sign-in. |
+| `IMGBB_API_KEY` | Server-only key for the Next.js image upload route. |
 
-## Main npm packages
+```bash
+npm run dev
+```
 
-- **Client:** Next.js, React, HeroUI, Base UI, Tailwind CSS, Framer Motion, React Icons, Lucide, BetterAuth, MongoDB adapter and driver, jose, and @react-pdf/renderer.
-- **Server:** Express, Mongoose, MongoDB, jose, Stripe, @google/genai, cors, and dotenv.
+Open [localhost:3000](http://localhost:3000). Use `npm run build` and `npm start` to run the production build locally. Configure Stripe and Gemini secrets on Express. Keep real environment files and demo passwords out of Git.
