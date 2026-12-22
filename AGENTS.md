@@ -1523,3 +1523,11 @@ These instructions apply to the KrishiHaat project only, until the project is co
 - Targeted ESLint, TypeScript, and a live smoke test passed. The smoke test covered owned listing, disabled editing for a delivered batch, prefill, sold-stock validation, API rejection after a status change, values preserved after rejection, image replacement, persisted stock and identity fields, table refresh, and unverified listing and text edits. Temporary MongoDB fixtures were removed.
 - Delete, Update Status, and View Orders remain disabled. The existing list API returns all owned batches without pagination. A failed edit after successful upload can leave an unused image on ImgBB. The server-side stock concurrency limitation recorded in FS04.5.1 still applies.
 - Suggested commit message is `feat(operator): list and edit harvest batches`.
+
+### Phases FS04.9 and FS04.10 — Batch Actions and Final Review (complete)
+
+- My Batches uses HeroUI confirmation dialogs for Delete and Update Status. Delete calls `DELETE /batches/:id` and is disabled when any stock has sold. Update Status sends only `status` to `PATCH /batches/:id/status` and offers `open → dispatched`, `open → cancelled`, or `dispatched → delivered` according to the current batch status. Delivered and cancelled batches have Update Status disabled.
+- Both dialogs block duplicate confirmation and dismissal during a request, keep the dialog open and show the server message on failure, and show a success toast and refresh the table on success.
+- Targeted ESLint and TypeScript passed. A live smoke test of the new actions covered the three transitions, final-status and sold-stock restrictions, disabled View Orders, dismissal without a request, loading and the duplicate-submit guard, successful deletion, and a stale-stock 409 with the dialog retained. Temporary MongoDB records were removed.
+- The final review reused the verified creation, upload, listing, and editing results from FS04.6.3–FS04.8. View Orders remains disabled. Batch order pages, confirmed-order deletion protection, order-status synchronization, Stripe refunds, and concurrency-safe stock editing remain pending. Operator overview aggregation and list pagination also remain pending.
+- Suggested commit message is `feat(operator): confirm harvest batch status and deletion`.

@@ -29,7 +29,7 @@ working checklist, not a marketing document.
 | `[ ]` | Not started |
 | `[!]` | Deviation or decision needed (current implementation does not match the requirement) |
 
-**Last status review** — 2026-12-22, after FS04.7 My Batches and FS04.8 Edit Batch.
+**Last status review** — 2026-12-22, after FS04.9 Batch Actions and FS04.10 Operator Batch Management Review.
 Statuses must be re-verified before being changed.
 
 ---
@@ -263,8 +263,8 @@ Required final fields:
 
 # 6. Business Rules (must be enforced on the server)
 
-- `[~]` Only a **verified** operator can create a batch (done for the current batch model)
-- `[ ]` A batch can only be created from a crop with `isActive: true`
+- `[x]` Only a **verified** operator can create a batch (FS04.3 API, FS04.6.3 operator form and live verification).
+- `[x]` A batch can only be created from a crop with `isActive: true` (FS04.3 API validation and FS04.6.3 live inactive-crop rejection).
 - `[ ]` A buyer can order only from a batch with `status: 'open'` **and** `harvestDate` not passed
 - `[ ]` `quantityKg` must be a whole number, `>= minOrderKg`, and `<= availableKg`
 - `[ ]` `totalAmount` always calculated on the server, never trusted from the client
@@ -273,7 +273,7 @@ Required final fields:
 - `[~]` A batch can be deleted only if it has no confirmed orders — temporary sold-stock protection enforced by `DELETE /batches/:id` (FS04.5.3, verified 18/18 checks: owner-only, rejects when `availableKg < totalKg` with 409, conditional atomic delete on id + owner + unchanged stock); mandatory confirmed-order deletion guard pending the Orders module
 - `[x]` A crop used by any batch cannot be deleted; Admin can only deactivate it — server returns `409 "This crop cannot be deleted because one or more batches are using it."` (checked by `cropId` and legacy `cropName`); UI shows the message in a danger toast and keeps the modal open; admin can deactivate via the separate Activate/Deactivate modal (FS02.3/FS02.7.2/FS02.7.3, reviewed FS02.9)
 - `[ ]` A buyer sees only their own orders
-- `[ ]` An operator sees only their own batches and those batches' orders
+- `[~]` Operators can view only their own batches (FS04.4 API and FS04.7 page). Access to those batches' orders is pending.
 
 ---
 
@@ -459,7 +459,7 @@ Required final fields:
 - `[x]` Only for verified operators (server + UI)
 - `[x]` FS04.6.1 uses `/dashboard/operator/add-batch` for the page and both navigation links.
 - `[x]` Final form includes the active crop dropdown, title, description, local image selection, district, future harvest date, total kg, price per kg, minimum order kg, and delivery charge. Total kg, price per kg, and minimum order kg must be positive. Minimum order kg cannot exceed total kg. Delivery charge can be zero.
-- `[x]` Operator name, email, and farm name are read-only and come from the authenticated session. Check form runs local validation.
+- `[x]` Operator name, email, and farm name are read-only and come from the authenticated session. Create Batch runs local validation before uploading.
 - `[x]` FS04.6.2 previews, replaces, removes, and validates the selected image locally. The shared ImgBB endpoint accepts admins and verified operators. Verified with a browser fixture and mocked ImgBB.
 - `[x]` FS04.6.3 validates on submit, uploads the image, and sends the ten accepted fields to `POST /batches`. The form prevents duplicate submission, shows a success toast and resets after creation, and preserves inputs when a request fails. The API sets `status: 'open'` and `availableKg = totalKg`.
 - Retrying after a failed create request uploads the image again. The shared upload flow does not delete images left on ImgBB after a failed create.
@@ -471,10 +471,11 @@ Required final fields:
 - `[x]` FS04.7 displays owned batches in a responsive HeroUI table with image, title, crop, district, harvest date, price/kg, available/total stock, status chips, and actions. The operator sidebar link is enabled for verified and unverified operators. The page has loading, error/retry, and empty states.
 - `[x]` FS04.8 edits open batches through `PATCH /batches/:id`, validates total stock against sold stock, and refreshes the table after saving. Crop and operator data remain unchanged. Verified operators can optionally replace the image through the shared ImgBB upload route. Unverified operators can edit other fields.
 - `[x]` Backend delete API ready: `DELETE /batches/:id` (FS04.5.3, verified 18/18 checks) — owner-only from fresh `req.user`, validates batch id, rejects sold batches (`availableKg < totalKg`) as temporary sold-stock protection, conditional atomic delete matching id + owner + unchanged `totalKg`/`availableKg`; mandatory confirmed-order delete guard pending Orders module
-- `[ ]` Delete UI with confirmation modal — wire to the ready delete API; final guard must include confirmed orders once the Orders module exists
+- `[x]` FS04.9 Delete opens a HeroUI confirmation and calls `DELETE /batches/:id`. Sold batches have Delete disabled. A stale-stock rejection keeps the confirmation open. The confirmed-order deletion guard remains pending with Orders.
 - `[x]` Backend status API ready: `PATCH /batches/:id/status` (FS04.5.2, verified 20/20 checks) — owner-only from fresh `req.user`, accepts only `status`, enforces `open → dispatched`, `open → cancelled`, `dispatched → delivered`, rejects final/invalid transitions atomically, updates only `status`
-- `[ ]` Status buttons per Batch Status Rules (Mark Dispatched / Mark Delivered / Cancel Batch with warning modal) — wire to the ready status API
-- `[ ]` "View Orders" opens that batch's order list
+- `[x]` FS04.9 Update Status confirms the allowed transitions through a HeroUI modal and calls `PATCH /batches/:id/status`. Delivered and cancelled batches have Update Status disabled. Both action modals guard duplicate submits, show toasts, and refresh the table after success.
+- `[ ]` View Orders remains disabled until the batch order list is implemented.
+- `[x]` FS04.10 reviewed verified-operator creation, owned listing, open-only edits, and the new delete and status actions against this checklist. Prior verification covers creation, listing, and editing. New live checks cover the three transitions, sold-stock and final-status restrictions, duplicate-submit prevention, delete success, and stale-stock rejection. Confirmed-order protection, order-status synchronization, Stripe refunds, and concurrency-safe stock editing remain open for Orders and Payments.
 
 ## 13.4 `/dashboard/operator/my-batches/[id]` (Batch Orders)
 
@@ -725,7 +726,7 @@ Required final fields:
 # 28. Suggested Build Order (remaining work)
 
 1. **Server foundation:** `/api` prefix migration (with frontend) and public `batches` list/details API with server-side search/filter/sort/pagination (Challenges 1 & 3). Crop CRUD APIs (FS02.3), the final `batches` model (FS04.2), and batch creation from the verified-operator form (FS04.6.3) are complete.
-2. **Operator features:** My Batches and editing open batches are complete (FS04.7 and FS04.8). Status and Delete APIs are complete (FS04.5.2 and FS04.5.3). Status, Delete, and View Orders actions remain disabled. Batch orders, the confirmed-order deletion guard, order-status synchronization, and operator stats aggregation are pending. Add concurrency-safe stock updates before Stripe payment decrement.
+2. **Operator features:** Add Batch, My Batches, open-batch editing, Delete, and Update Status are complete and reviewed (FS04.10). View Orders stays disabled. Batch orders, the confirmed-order deletion guard, order-status synchronization, Stripe refunds, and operator stats aggregation are pending. Add concurrency-safe stock updates before Stripe payment decrement.
 3. **Orders + Stripe:** order creation, Stripe checkout, webhooks/verification, payment pages, atomic no-overselling (Challenge 4), payment records.
 4. **Admin features:** crops CRUD (list UI done in FS02.5; Add Crop fully wired to ImgBB upload + `POST /crops` in FS02.6.2; Edit Crop modal wired to `PATCH /crops/:id` with optional image replacement in FS02.7.1; Activate/Deactivate wired through one reusable HeroUI confirmation modal in FS02.7.2; Delete wired through a HeroUI confirmation modal with 409/error handling in FS02.7.3), users management complete and reviewed (APIs in FS03.2/FS03.3; `/dashboard/admin/users` table UI in FS03.4, role filter in FS03.5, Verify/Unverify modal in FS03.6; FS03.7 removed the legacy overview verification UI and legacy `/admin/operators/...` endpoints), all batches, transactions, overview analytics + chart.
 5. **Shared profile:** `/dashboard/profile` with image upload.
