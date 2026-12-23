@@ -96,7 +96,8 @@ export default function HarvestBatchCard({
             href={`/batches/${batch._id}`}
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-black/10 bg-green-700 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-green-800 md:py-3.5 md:text-base"
           >
-            <T>{"View Details"}</T> <FiArrowRight className="size-4" aria-hidden />
+            <T>{"View Details"}</T>{" "}
+            <FiArrowRight className="size-4" aria-hidden />
           </Link>
         </div>
       </div>
